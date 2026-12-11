@@ -1,0 +1,481 @@
+import '../models/models.dart';
+
+// ══════════════════════════════════════════════════════
+//  PRODUCT CACHE
+//
+//  The local half of the catalogue: what this handset already knows about the
+//  menu, matching the Primary POS Frontend's SQLite schema and relationships
+//  for Products, Categories, Modifiers, Modifier Sets, and local images.
+// ══════════════════════════════════════════════════════
+
+/// The lowercased haystack a product is searched by.
+String productSearchText(ProductModel product) =>
+    '${product.name} ${product.sku ?? ''}'.toLowerCase();
+
+/// A catalogue read back out of local storage, for one business.
+class CachedCatalog {
+  final List<ProductModel> products;
+  final List<CategoryModel> categories;
+  final List<ModifierModel> modifiers;
+  final List<ModifierSetModel> modifierSets;
+
+  /// When the server was last successfully read, or null if it never has been.
+  final DateTime? syncedAt;
+
+  const CachedCatalog({
+    this.products = const [],
+    this.categories = const [],
+    this.modifiers = const [],
+    this.modifierSets = const [],
+    this.syncedAt,
+  });
+
+  const CachedCatalog.empty() : this();
+
+  /// Whether there is anything here worth showing. Products alone decide it —
+  /// categories with no products is an empty menu.
+  bool get isEmpty => products.isEmpty;
+  bool get isNotEmpty => !isEmpty;
+}
+
+abstract class ProductCache {
+  Future<void> open();
+
+  bool get isPersistent;
+
+  Future<CachedCatalog> read(String businessId, {int? locationId});
+
+  Future<ProductModel?> findByScanCode(
+    String businessId,
+    String code, {
+    int? locationId,
+  });
+
+  Future<bool> retainOnly(String businessId, {int? locationId});
+
+  Future<void> replaceCatalog({
+    required String businessId,
+    int? locationId,
+    required List<ProductModel> products,
+    required List<CategoryModel> categories,
+    required DateTime syncedAt,
+    List<ModifierModel> modifiers = const [],
+    List<ModifierSetModel> modifierSets = const [],
+  });
+
+  Future<void> replaceModifiers({
+    required String businessId,
+    int? locationId,
+    required List<ModifierModel> modifiers,
+    required List<ModifierSetModel> modifierSets,
+  });
+
+  Future<void> upsertModifiers(
+    String businessId,
+    List<ModifierModel> modifiers, {
+    int? locationId,
+  });
+
+  Future<void> removeModifiers(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  });
+
+  Future<void> upsertModifierSets(
+    String businessId,
+    List<ModifierSetModel> modifierSets, {
+    int? locationId,
+  });
+
+  Future<void> removeModifierSets(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  });
+
+  Future<void> upsertProducts(
+    String businessId,
+    List<ProductModel> products, {
+    int? locationId,
+    DateTime? syncedAt,
+  });
+
+  Future<void> removeProducts(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  });
+
+  Future<List<ProductModel>> searchProducts(
+    String businessId,
+    String query, {
+    int? locationId,
+    int limit = 50,
+  });
+
+  Future<void> updateStockDirect(
+    String businessId,
+    int productId,
+    int? stock,
+    String stockStatus, {
+    int? locationId,
+    bool? trackStock,
+  });
+
+  Future<void> upsertCategories(
+    String businessId,
+    List<CategoryModel> categories, {
+    int? locationId,
+  });
+
+  Future<void> removeCategories(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  });
+
+  Future<void> clear();
+}
+
+/// The cache for platforms with no SQLite of their own, and the fallback for a
+/// handset whose database would not open.
+class InMemoryProductCache implements ProductCache {
+  final Map<String, CachedCatalog> _byScope = {};
+
+  static int _loc(int? locationId) =>
+      (locationId != null && locationId > 0) ? locationId : 0;
+
+  static String _scopeKey(String businessId, int? locationId) =>
+      '$businessId::${_loc(locationId)}';
+
+  @override
+  bool get isPersistent => false;
+
+  @override
+  Future<void> open() async {}
+
+  @override
+  Future<CachedCatalog> read(String businessId, {int? locationId}) async =>
+      _byScope[_scopeKey(businessId, locationId)] ??
+      const CachedCatalog.empty();
+
+  @override
+  Future<ProductModel?> findByScanCode(
+    String businessId,
+    String code, {
+    int? locationId,
+  }) async {
+    final wanted = code.trim();
+    if (wanted.isEmpty) return null;
+
+    final products = (await read(businessId, locationId: locationId)).products;
+    for (final product in products) {
+      if (_sameCode(product.sku, wanted)) return product;
+    }
+    for (final product in products) {
+      if (_sameCode(product.barcode, wanted)) return product;
+    }
+    return null;
+  }
+
+  static bool _sameCode(String? stored, String wanted) {
+    final value = stored?.trim();
+    if (value == null || value.isEmpty) return false;
+    return value.toLowerCase() == wanted.toLowerCase();
+  }
+
+  @override
+  Future<bool> retainOnly(String businessId, {int? locationId}) async {
+    final before = _byScope.length;
+    if (locationId != null) {
+      final keep = _scopeKey(businessId, locationId);
+      _byScope.removeWhere((key, _) => key != keep);
+    } else {
+      final prefix = '$businessId::';
+      _byScope.removeWhere((key, _) => !key.startsWith(prefix));
+    }
+    return _byScope.length < before;
+  }
+
+  @override
+  Future<void> replaceCatalog({
+    required String businessId,
+    int? locationId,
+    required List<ProductModel> products,
+    required List<CategoryModel> categories,
+    required DateTime syncedAt,
+    List<ModifierModel> modifiers = const [],
+    List<ModifierSetModel> modifierSets = const [],
+  }) async {
+    _byScope[_scopeKey(businessId, locationId)] = CachedCatalog(
+      products: List<ProductModel>.unmodifiable(products),
+      categories: List<CategoryModel>.unmodifiable(categories),
+      modifiers: List<ModifierModel>.unmodifiable(modifiers),
+      modifierSets: List<ModifierSetModel>.unmodifiable(modifierSets),
+      syncedAt: syncedAt,
+    );
+  }
+
+  @override
+  Future<void> replaceModifiers({
+    required String businessId,
+    int? locationId,
+    required List<ModifierModel> modifiers,
+    required List<ModifierSetModel> modifierSets,
+  }) async {
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: current.categories,
+      modifiers: List<ModifierModel>.unmodifiable(modifiers),
+      modifierSets: List<ModifierSetModel>.unmodifiable(modifierSets),
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> upsertModifiers(
+    String businessId,
+    List<ModifierModel> modifiers, {
+    int? locationId,
+  }) async {
+    if (modifiers.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final byId = {for (final m in current.modifiers) m.id: m};
+    for (final m in modifiers) {
+      byId[m.id] = m;
+    }
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: current.categories,
+      modifiers: List<ModifierModel>.unmodifiable(byId.values),
+      modifierSets: current.modifierSets,
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> removeModifiers(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  }) async {
+    if (ids.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final drop = ids.toSet();
+    final nextMods = current.modifiers.where((m) => !drop.contains(m.id)).toList();
+    final nextSets = current.modifierSets.map((ms) {
+      final filteredMIds = ms.modifierIds.where((id) => !drop.contains(id)).toList();
+      final filteredInline = ms.inlineModifiers.where((m) => !drop.contains(m.id)).toList();
+      return ModifierSetModel(
+        id: ms.id,
+        businessId: ms.businessId,
+        name: ms.name,
+        minSelection: ms.minSelection,
+        maxSelection: ms.maxSelection,
+        status: ms.status,
+        displayOrder: ms.displayOrder,
+        productIds: ms.productIds,
+        modifierIds: List<int>.unmodifiable(filteredMIds),
+        inlineModifiers: List<ModifierModel>.unmodifiable(filteredInline),
+        updatedAt: ms.updatedAt,
+      );
+    }).toList();
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: current.categories,
+      modifiers: List<ModifierModel>.unmodifiable(nextMods),
+      modifierSets: List<ModifierSetModel>.unmodifiable(nextSets),
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> upsertModifierSets(
+    String businessId,
+    List<ModifierSetModel> modifierSets, {
+    int? locationId,
+  }) async {
+    if (modifierSets.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final byId = {for (final s in current.modifierSets) s.id: s};
+    for (final s in modifierSets) {
+      byId[s.id] = s;
+    }
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: current.categories,
+      modifiers: current.modifiers,
+      modifierSets: List<ModifierSetModel>.unmodifiable(byId.values),
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> removeModifierSets(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  }) async {
+    if (ids.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final drop = ids.toSet();
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: current.categories,
+      modifiers: current.modifiers,
+      modifierSets: List<ModifierSetModel>.unmodifiable(
+        current.modifierSets.where((s) => !drop.contains(s.id)),
+      ),
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> upsertProducts(
+    String businessId,
+    List<ProductModel> products, {
+    int? locationId,
+    DateTime? syncedAt,
+  }) async {
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final byId = {for (final p in current.products) p.id: p};
+    for (final p in products) {
+      byId[p.id] = p;
+    }
+    _byScope[key] = CachedCatalog(
+      products: List<ProductModel>.unmodifiable(byId.values),
+      categories: current.categories,
+      modifiers: current.modifiers,
+      modifierSets: current.modifierSets,
+      syncedAt: syncedAt ?? current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> removeProducts(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  }) async {
+    if (ids.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final drop = ids.toSet();
+    _byScope[key] = CachedCatalog(
+      products: List<ProductModel>.unmodifiable(
+        current.products.where((p) => !drop.contains(p.id)),
+      ),
+      categories: current.categories,
+      modifiers: current.modifiers,
+      modifierSets: current.modifierSets,
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<List<ProductModel>> searchProducts(
+    String businessId,
+    String query, {
+    int? locationId,
+    int limit = 50,
+  }) async {
+    final wanted = query.trim().toLowerCase();
+    if (wanted.isEmpty) return const [];
+
+    final catalog = await read(businessId, locationId: locationId);
+    final results = <ProductModel>[];
+    for (final p in catalog.products) {
+      final name = p.name.toLowerCase();
+      final sku = p.sku?.toLowerCase() ?? '';
+      final barcode = p.barcode?.toLowerCase() ?? '';
+      if (name.contains(wanted) || sku.contains(wanted) || barcode.contains(wanted)) {
+        results.add(p);
+        if (results.length >= limit) break;
+      }
+    }
+    return results;
+  }
+
+  @override
+  Future<void> updateStockDirect(
+    String businessId,
+    int productId,
+    int? stock,
+    String stockStatus, {
+    int? locationId,
+    bool? trackStock,
+  }) async {
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final list = List<ProductModel>.from(current.products);
+    final idx = list.indexWhere((p) => p.id == productId);
+    if (idx >= 0) {
+      list[idx] = list[idx].copyWith(
+        stock: stock,
+        stockStatus: stockStatus,
+        trackStock: trackStock ?? list[idx].trackStock,
+      );
+      _byScope[key] = CachedCatalog(
+        products: List<ProductModel>.unmodifiable(list),
+        categories: current.categories,
+        modifiers: current.modifiers,
+        modifierSets: current.modifierSets,
+        syncedAt: current.syncedAt,
+      );
+    }
+  }
+
+  @override
+  Future<void> upsertCategories(
+    String businessId,
+    List<CategoryModel> categories, {
+    int? locationId,
+  }) async {
+    if (categories.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final byId = {for (final c in current.categories) c.id: c};
+    for (final c in categories) {
+      byId[c.id] = c;
+    }
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: List.unmodifiable(byId.values),
+      modifiers: current.modifiers,
+      modifierSets: current.modifierSets,
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> removeCategories(
+    String businessId,
+    List<int> ids, {
+    int? locationId,
+  }) async {
+    if (ids.isEmpty) return;
+    final key = _scopeKey(businessId, locationId);
+    final current = await read(businessId, locationId: locationId);
+    final drop = ids.toSet();
+    _byScope[key] = CachedCatalog(
+      products: current.products,
+      categories: List.unmodifiable(
+        current.categories.where((c) => !drop.contains(c.id)),
+      ),
+      modifiers: current.modifiers,
+      modifierSets: current.modifierSets,
+      syncedAt: current.syncedAt,
+    );
+  }
+
+  @override
+  Future<void> clear() async => _byScope.clear();
+}
