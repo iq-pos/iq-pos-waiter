@@ -18,7 +18,7 @@ class ApiErrorHelper {
   static const String internetUnavailableTitle =
       'Internet Connection Not Available';
   static const String internetUnavailableMessage =
-      'Please check your internet connection and try again.';
+      'Something Went Wrong. Check your Internet Connectivity and try again.';
 
   static const String somethingWentWrongTitle = 'Something Went Wrong';
   static const String somethingWentWrongMessage =
@@ -31,6 +31,7 @@ class ApiErrorHelper {
     'network is unreachable',
     'connection reset',
     'connection timed out',
+    'request timed out',
     'timed out',
     'timeout',
     'connection closed before full header',
@@ -39,12 +40,23 @@ class ApiErrorHelper {
     'errno = 11001',
     'errno = 101',
     'errno = 111',
+    'econnrefused',
+    'econnreset',
+    'econnaborted',
+    'etimedout',
+    'enotfound',
+    'ehostunreach',
+    'enetunreach',
     'clientexception',
     'xmlhttprequest',
     'failed to fetch',
     'internet connection not available',
     'internet connection is unavailable',
     'no internet connection',
+    'check your internet connectivity',
+    'check your internet connection',
+    'check your network connection',
+    'check your connection',
   ];
 
   static const List<String> _technicalKeywords = [
@@ -68,12 +80,14 @@ class ApiErrorHelper {
     'os error:',
     'stack trace',
     'sqlstate',
+    'sqlmessage',
     'sequelize',
-    'er_',
     'syntaxerror',
     'typeerror',
     'exception:',
   ];
+
+  static final RegExp _mysqlErrorCodePattern = RegExp(r'\bER_[A-Z0-9_]+');
 
   static bool _containsAny(String text, List<String> needles) {
     final lower = text.toLowerCase();
@@ -108,6 +122,7 @@ class ApiErrorHelper {
     final trimmed = message.trim();
     if (trimmed.isEmpty) return false;
     if (_containsAny(trimmed, _technicalKeywords)) return true;
+    if (_mysqlErrorCodePattern.hasMatch(trimmed)) return true;
     if (RegExp(r'^HTTP\s+\d{3}$', caseSensitive: false).hasMatch(trimmed)) {
       return true;
     }

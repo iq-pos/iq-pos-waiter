@@ -3,8 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../models/models.dart';
+import '../services/app_mode_controller.dart';
 import '../services/pos_service.dart';
 import '../state/floor_plan_state.dart';
+import '../utils/api_error_helper.dart';
+import '../widgets/offline_mode_switch.dart';
 import 'order_composer_screen.dart';
 
 /// Dine-In floor & table grid backed by SQLite ([FloorPlanState]) and refreshed
@@ -70,6 +73,53 @@ class _DiningScreenState extends State<DiningScreen> {
   }
 
   Future<void> _openTable(TableModel table) async {
+    if (AppModeController.instance.isOfflineMode) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.table_restaurant_outlined, color: AppConstants.amber),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Dine-In Not Available',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 17),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Primary POS Offline Mode does not support Dine-In ordering from Sub-Terminals.\n\nPlease switch to Online Mode to use Dine-In functionality.',
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              color: AppConstants.textMedium,
+              height: 1.45,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                showSubTerminalSwitchPosModeDialog(context);
+              },
+              child: const Text('Switch Mode'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppConstants.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     if (_openingTable) return;
     setState(() => _openingTable = true);
 
@@ -85,8 +135,10 @@ class _DiningScreenState extends State<DiningScreen> {
     if (!mounted) return;
     if (!active.available) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not reach server to load active table order.'),
+        SnackBar(
+          content: Text(
+            active.errorMessage ?? ApiErrorHelper.internetUnavailableMessage,
+          ),
           backgroundColor: AppConstants.orange,
           behavior: SnackBarBehavior.floating,
         ),
@@ -166,6 +218,7 @@ class _DiningScreenState extends State<DiningScreen> {
           ),
         ),
         actions: [
+          const OfflineModeSwitchButton(),
           _TableRefreshCard(onRefresh: _refreshTables),
         ],
       ),

@@ -14,6 +14,7 @@ import '../widgets/product_image.dart';
 import '../widgets/product_sync_required_dialog.dart';
 import '../widgets/refresh_products_button.dart';
 import '../widgets/tax_breakdown_dialog.dart';
+import '../widgets/variation_selection_dialog.dart';
 
 /// The order-building screen, shared by Dining and Quick Sale.
 ///
@@ -108,6 +109,11 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
   double _taxPercentage = SettingsService.instance.taxPercentageSync;
   TaxGroupModel? _activeTaxGroup =
       SettingsService.instance.getActiveTaxGroupSync();
+  bool _productBasedTaxEnabled =
+      SettingsService.instance.productBasedTaxEnabledSync;
+  List<TaxItemModel> _availableTaxes = SettingsService.instance.cachedTaxes;
+  List<TaxGroupModel> _availableTaxGroups =
+      SettingsService.instance.cachedTaxGroups;
   bool _roundOffEnabled =
       SettingsService.instance.getRoundOffSettingsSync().enabled;
   String _roundOffType =
@@ -121,6 +127,10 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     _catalog.addListener(_onCatalogChanged);
     _layoutPref.addListener(_onLayoutChanged);
     _settings.syncRevision.addListener(_onSettingsChanged);
+    _settings.productBasedTaxAllowedNotifier.addListener(_onProductTaxChanged);
+    _settings.productBasedTaxEnabledNotifier.addListener(_onProductTaxChanged);
+    _settings.taxesNotifier.addListener(_onProductTaxChanged);
+    _settings.taxGroupsNotifier.addListener(_onProductTaxChanged);
     _layoutPref.ensureLoaded();
     _loadSettings();
     // Cache-first, and a no-op once the catalogue is loaded. Opening a second
@@ -134,6 +144,12 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     _catalog.removeListener(_onCatalogChanged);
     _layoutPref.removeListener(_onLayoutChanged);
     _settings.syncRevision.removeListener(_onSettingsChanged);
+    _settings.productBasedTaxAllowedNotifier
+        .removeListener(_onProductTaxChanged);
+    _settings.productBasedTaxEnabledNotifier
+        .removeListener(_onProductTaxChanged);
+    _settings.taxesNotifier.removeListener(_onProductTaxChanged);
+    _settings.taxGroupsNotifier.removeListener(_onProductTaxChanged);
     _searchCtrl.dispose();
     _customerCtrl.dispose();
     super.dispose();
@@ -144,15 +160,30 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     _loadSettings();
   }
 
+  void _onProductTaxChanged() {
+    if (!mounted) return;
+    setState(() {
+      _productBasedTaxEnabled = _settings.productBasedTaxEnabledSync;
+      _availableTaxes = _settings.cachedTaxes;
+      _availableTaxGroups = _settings.cachedTaxGroups;
+    });
+  }
+
   Future<void> _loadSettings() async {
     await _settings.ensureLoaded(forceReload: true);
     final tax = await _settings.getTaxPercentage();
     final activeGroup = await _settings.getLocalActiveTaxGroup(forceReload: true);
+    final taxes = await _settings.getLocalTaxes(forceReload: true);
+    final taxGroups = await _settings.getLocalTaxGroups(forceReload: true);
+    final pTaxEnabled = await _settings.getProductBasedTaxEnabled();
     final roundOff = await _settings.getRoundOffSettings();
     if (!mounted) return;
     setState(() {
       _taxPercentage = tax;
       _activeTaxGroup = activeGroup;
+      _productBasedTaxEnabled = pTaxEnabled;
+      _availableTaxes = taxes;
+      _availableTaxGroups = taxGroups;
       _roundOffEnabled = roundOff.enabled;
       _roundOffType = roundOff.type;
       _roundOffValue = roundOff.value;
@@ -269,6 +300,35 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
       }
 
       final match = productId == null ? null : _catalog.productById(productId);
+      final varId = line['variation_id'] != null
+          ? AppConstants.parseInt(line['variation_id'])
+          : 0;
+      ProductVariationModel? restoredVar;
+      if (varId > 0) {
+        restoredVar = match?.findVariationById(varId);
+        if (restoredVar == null) {
+          final parsedOpts = <VariationOptionModel>[];
+          if (line['variation_options_json'] is List) {
+            for (final o in line['variation_options_json'] as List) {
+              if (o is Map) {
+                parsedOpts.add(
+                  VariationOptionModel.fromJson(Map<String, dynamic>.from(o)),
+                );
+              }
+            }
+          }
+          restoredVar = ProductVariationModel(
+            id: varId,
+            productId: productId ?? 0,
+            variationKey: '',
+            combinationLabel: line['variation_label']?.toString().trim() ?? '',
+            sku: line['variation_sku']?.toString() ?? '',
+            barcode: line['variation_barcode']?.toString(),
+            price: rawBasePrice ?? price,
+            options: parsedOpts,
+          );
+        }
+      }
 
       if (match == null) {
         _cart.add(
@@ -279,6 +339,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
               price: rawBasePrice ?? price,
               productType: rawType ?? 'normal',
             ),
+            selectedVariation: restoredVar,
             quantity: quantity,
             customPrice: price,
             explicitBasePrice: rawBasePrice,
@@ -293,6 +354,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         _cart.add(
           CartItem(
             product: match,
+            selectedVariation: restoredVar,
             quantity: quantity,
             customPrice: price,
             comboSelections: parsedComboSelections,
@@ -306,6 +368,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         _cart.add(
           CartItem(
             product: match,
+            selectedVariation: restoredVar,
             quantity: quantity,
             customPrice: price,
             modifierEntries: parsedModifierEntries,
@@ -318,6 +381,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
       final legacyMods = _modifiersFromStoredName(match, storedName);
       final candidate = CartItem(
         product: match,
+        selectedVariation: restoredVar,
         quantity: quantity,
         selectedModifiers: legacyMods,
       );
@@ -326,6 +390,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         _cart.add(
           CartItem(
             product: match,
+            selectedVariation: restoredVar,
             quantity: quantity,
             customPrice: price,
             selectedModifiers: legacyMods,
@@ -400,9 +465,12 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
 
   List<OrderPricingItem> get _pricingItems => _cart
       .map(
-        (item) => OrderPricingItem(
-          productId: item.product.id,
+        (item) => OrderPricingItem.fromProduct(
+          item.product,
           lineSubtotal: item.lineTotal,
+          productBasedTaxEnabled: _productBasedTaxEnabled,
+          availableTaxes: _availableTaxes,
+          availableTaxGroups: _availableTaxGroups,
         ),
       )
       .toList();
@@ -415,6 +483,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         roundOffType: _roundOffType,
         roundOffValue: _roundOffValue,
         items: _pricingItems,
+        productBasedTaxEnabled: _productBasedTaxEnabled,
       );
 
   double get _grandTotal => _pricing.payableAmount;
@@ -440,9 +509,48 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
   /// Tapping a combo opens combo configuration; tapping a product with centralized
   /// Modifier Sets or legacy modifiers opens customization; plain products add
   /// directly. Stock limits are enforced before adding.
-  Future<void> _onProductTapped(ProductModel product) async {
+  Future<void> _onProductTapped(
+    ProductModel product, {
+    ProductVariationModel? preselectedVariation,
+  }) async {
     if (!product.isSellable) return;
-    if (product.trackStock &&
+
+    ProductVariationModel? chosenVariation = preselectedVariation;
+    if (chosenVariation == null && product.hasVariationOptions) {
+      chosenVariation = await VariationSelectionDialog.show(
+        context,
+        product: product,
+        formatCurrency: AppConstants.money,
+      );
+      if (chosenVariation == null || !mounted) return;
+    }
+
+    if (chosenVariation != null) {
+      if (!chosenVariation.isSellable) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${product.name} (${chosenVariation.displayLabel}) is unavailable.',
+            ),
+            backgroundColor: AppConstants.red,
+          ),
+        );
+        return;
+      }
+      if (chosenVariation.trackStock &&
+          _variationQuantityOf(product.id, chosenVariation.id) >=
+              chosenVariation.availableQuantity) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Only ${chosenVariation.availableQuantity} available in stock for ${product.name} (${chosenVariation.displayLabel})',
+            ),
+            backgroundColor: AppConstants.red,
+          ),
+        );
+        return;
+      }
+    } else if (product.trackStock &&
         _quantityOf(product) >= product.availableQuantity) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -469,32 +577,58 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
 
     final modifierSets = _catalog.getModifierSetsForProduct(product);
     if (modifierSets.isNotEmpty) {
+      final displayProduct = chosenVariation != null
+          ? product.copyWith(
+              name: '${product.name} (${chosenVariation.displayLabel})',
+              price: chosenVariation.price,
+            )
+          : product;
       final result = await ProductModifierSelectionDialog.show(
         context,
-        product: product,
+        product: displayProduct,
         modifierSets: modifierSets,
       );
       if (result != null && mounted) {
-        _addToCart(product, modifierEntries: result);
+        _addToCart(
+          product,
+          selectedVariation: chosenVariation,
+          modifierEntries: result,
+        );
       }
       return;
     }
 
     if (product.isModifier && product.modifiers.isNotEmpty) {
-      _openModifierPopup(product);
+      _openModifierPopup(product, selectedVariation: chosenVariation);
     } else {
-      _addToCart(product);
+      _addToCart(product, selectedVariation: chosenVariation);
     }
   }
 
   void _addToCart(
     ProductModel product, {
+    ProductVariationModel? selectedVariation,
     List<ProductModifierModel>? chosenModifiers,
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
   }) {
     if (!product.isSellable) return;
-    if (product.trackStock &&
+    if (selectedVariation != null) {
+      if (!selectedVariation.isSellable) return;
+      if (selectedVariation.trackStock &&
+          _variationQuantityOf(product.id, selectedVariation.id) >=
+              selectedVariation.availableQuantity) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Only ${selectedVariation.availableQuantity} available in stock for ${product.name} (${selectedVariation.displayLabel})',
+            ),
+            backgroundColor: AppConstants.red,
+          ),
+        );
+        return;
+      }
+    } else if (product.trackStock &&
         _quantityOf(product) >= product.availableQuantity) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -510,6 +644,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     setState(() {
       final incoming = CartItem(
         product: product,
+        selectedVariation: selectedVariation,
         selectedModifiers:
             chosenModifiers ??
             (product.isModifier ? List.of(product.modifiers) : null),
@@ -546,6 +681,12 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
       .where((i) => i.product.id == product.id)
       .fold<int>(0, (sum, i) => sum + i.quantity);
 
+  int _variationQuantityOf(int productId, int variationId) => _cart
+      .where(
+        (i) => i.product.id == productId && i.selectedVariation?.id == variationId,
+      )
+      .fold<int>(0, (sum, i) => sum + i.quantity);
+
   // ── Modifier customisation ────────────────────────
 
   /// Lets the waiter dial each extra up or down before the item is added.
@@ -553,7 +694,10 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
   /// Every modifier starts at one, matching the tablet POS: the common case is
   /// "as listed", and dropping something the customer does not want is faster
   /// than adding back everything they do.
-  void _openModifierPopup(ProductModel product) {
+  void _openModifierPopup(
+    ProductModel product, {
+    ProductVariationModel? selectedVariation,
+  }) {
     final quantities = <String, int>{
       for (final m in product.modifiers) m.name: 1,
     };
@@ -566,7 +710,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             0,
             (sum, m) => sum + m.price * (quantities[m.name] ?? 0),
           );
-          final total = product.price + extras;
+          final total = (selectedVariation?.price ?? product.price) + extras;
 
           return AlertDialog(
             backgroundColor: AppConstants.surface,
@@ -694,7 +838,11 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                       chosen.add(mod);
                     }
                   }
-                  _addToCart(product, chosenModifiers: chosen);
+                  _addToCart(
+                    product,
+                    selectedVariation: selectedVariation,
+                    chosenModifiers: chosen,
+                  );
                 },
                 icon: const Icon(
                   Icons.add_shopping_cart_rounded,
@@ -808,8 +956,21 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         changed = true;
         continue;
       }
+      final freshVar = item.selectedVariation != null
+          ? fresh.findVariationById(item.selectedVariation!.id)
+          : null;
+      final nextVar = freshVar ?? item.selectedVariation;
+      if (nextVar != null && (!nextVar.isActive || nextVar.isOutOfStock)) {
+        changed = true;
+        continue;
+      }
       var nextQty = item.quantity;
-      if (fresh.trackStock && nextQty > fresh.availableQuantity) {
+      if (nextVar != null) {
+        if (nextVar.trackStock && nextQty > nextVar.availableQuantity) {
+          nextQty = nextVar.availableQuantity;
+          changed = true;
+        }
+      } else if (fresh.trackStock && nextQty > fresh.availableQuantity) {
         nextQty = fresh.availableQuantity;
         changed = true;
       }
@@ -817,19 +978,23 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         changed = true;
         continue;
       }
-      final baseChanged = (fresh.price - item.product.price).abs() >= 0.005;
-      if (baseChanged || fresh.name != item.product.name) {
+      final prevBase = item.selectedVariation?.price ?? item.product.price;
+      final nextBase = nextVar?.price ?? fresh.price;
+      final baseChanged = (nextBase - prevBase).abs() >= 0.005;
+      if (baseChanged ||
+          fresh.name != item.product.name ||
+          (freshVar != null &&
+              freshVar.combinationLabel != item.selectedVariation?.combinationLabel)) {
         changed = true;
       }
       final updatedPrice = item.isHistoricalSnapshot
           ? item.unitPrice
-          : (baseChanged
-                ? (item.unitPrice + (fresh.price - item.product.price))
-                : item.unitPrice);
+          : (baseChanged ? (item.unitPrice + (nextBase - prevBase)) : item.unitPrice);
 
       nextCart.add(
         CartItem(
           product: fresh,
+          selectedVariation: nextVar,
           quantity: nextQty,
           customPrice: updatedPrice,
           selectedModifiers: List.from(item.selectedModifiers),
@@ -839,7 +1004,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
           historicalFormattedName: item.historicalFormattedName,
           explicitBasePrice: item.isHistoricalSnapshot
               ? item.explicitBasePrice
-              : fresh.price,
+              : nextBase,
         ),
       );
     }
@@ -1019,8 +1184,19 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             child: TextField(
               controller: _searchCtrl,
               onChanged: _onSearchChanged,
+              onSubmitted: (value) {
+                final match = _catalog.findScanMatchByCode(value);
+                if (match != null) {
+                  _searchCtrl.clear();
+                  _onSearchChanged('');
+                  _onProductTapped(
+                    match.product,
+                    preselectedVariation: match.matchedVariation,
+                  );
+                }
+              },
               decoration: InputDecoration(
-                hintText: 'Search products…',
+                hintText: 'Search products or scan SKU/barcode…',
                 hintStyle: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppConstants.textLight,
@@ -1304,9 +1480,13 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (isCombo || isModifier) ...[
+                            if (isCombo || isModifier || product.hasVariationOptions) ...[
                               const SizedBox(width: 6),
-                              _buildTypeBadge(isCombo),
+                              _buildTypeBadge(
+                                isCombo,
+                                isVariation: product.hasVariationOptions,
+                                variationCount: product.variations.length,
+                              ),
                             ],
                           ],
                         ),
@@ -1320,7 +1500,11 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    AppConstants.money(product.price),
+                                    product.hasVariationOptions
+                                        ? (product.minVariationPrice == product.maxVariationPrice
+                                            ? AppConstants.money(product.minVariationPrice)
+                                            : 'From ${AppConstants.money(product.minVariationPrice)}')
+                                        : AppConstants.money(product.price),
                                     style: GoogleFonts.inter(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
@@ -1422,11 +1606,15 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                         bottom: 0,
                         child: _buildComboContents(product),
                       ),
-                    if (isCombo || isModifier)
+                    if (isCombo || isModifier || product.hasVariationOptions)
                       Positioned(
                         top: 5,
                         left: 5,
-                        child: _buildTypeBadge(isCombo),
+                        child: _buildTypeBadge(
+                          isCombo,
+                          isVariation: product.hasVariationOptions,
+                          variationCount: product.variations.length,
+                        ),
                       ),
                     if (quantity > 0)
                       Positioned(
@@ -1476,7 +1664,11 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                         Flexible(
                           flex: 3,
                           child: Text(
-                            AppConstants.money(product.price),
+                            product.hasVariationOptions
+                                ? (product.minVariationPrice == product.maxVariationPrice
+                                    ? AppConstants.money(product.minVariationPrice)
+                                    : 'From ${AppConstants.money(product.minVariationPrice)}')
+                                : AppConstants.money(product.price),
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -1509,15 +1701,29 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     );
   }
 
-  Widget _buildTypeBadge(bool isCombo) {
+  Widget _buildTypeBadge(
+    bool isCombo, {
+    bool isVariation = false,
+    int variationCount = 0,
+  }) {
+    final Color bg = isCombo
+        ? AppConstants.amber
+        : isVariation
+            ? const Color(0xFF7C3AED)
+            : AppConstants.violet;
+    final String label = isCombo
+        ? 'Combo'
+        : isVariation
+            ? '${variationCount > 0 ? '$variationCount ' : ''}Vars'
+            : 'Modifier';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: isCombo ? AppConstants.amber : AppConstants.violet,
+        color: bg,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        isCombo ? 'Combo' : 'Modifier',
+        label,
         style: GoogleFonts.inter(
           fontSize: 8.5,
           fontWeight: FontWeight.w800,
@@ -1667,13 +1873,16 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              _pricing.hasTaxGroup
-                                  ? '· ${_pricing.taxGroupName} (${formatTaxPercentLabel(_pricing.taxPercentage)}%)'
-                                  : '· Tax ${formatTaxPercentLabel(_pricing.taxPercentage)}%',
+                              _pricing.hasProductWiseTax
+                                  ? '· Mixed Tax (${formatTaxPercentLabel(_pricing.taxPercentage)}%)'
+                                  : (_pricing.hasTaxGroup
+                                      ? '· ${_pricing.taxGroupName} (${formatTaxPercentLabel(_pricing.taxPercentage)}%)'
+                                      : '· Tax ${formatTaxPercentLabel(_pricing.taxPercentage)}%'),
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: _pricing.hasTaxGroup
+                                color: (_pricing.hasTaxGroup ||
+                                        _pricing.hasProductWiseTax)
                                     ? AppConstants.greenDark
                                     : AppConstants.textLight,
                               ),
@@ -1959,6 +2168,53 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 ),
 
                 CartCustomizationLinesView(item: item),
+                if (item.selectedVariation != null &&
+                    item.selectedVariation!.displayLabel.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3E8FF),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: const Color(0xFFD8B4FE)),
+                      ),
+                      child: Text(
+                        '${item.selectedVariation!.displayLabel}${item.selectedVariation!.sku.isNotEmpty ? ' · ${item.selectedVariation!.sku}' : ''}',
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF6B21A8),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_productBasedTaxEnabled && item.product.productTaxEnabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppConstants.greenLight,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: AppConstants.greenBorder),
+                      ),
+                      child: Text(
+                        'Product Tax: ${item.product.productTaxBadgeLabel}',
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppConstants.greenDark,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1984,7 +2240,22 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             ),
           ),
           _qtyButton(Icons.add_rounded, () {
-            if (item.product.trackStock &&
+            final selVar = item.selectedVariation;
+            if (selVar != null) {
+              if (selVar.trackStock &&
+                  _variationQuantityOf(item.product.id, selVar.id) >=
+                      selVar.availableQuantity) {
+                ScaffoldMessenger.of(sheetContext).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Only ${selVar.availableQuantity} available in stock for ${item.product.name} (${selVar.displayLabel})',
+                    ),
+                    backgroundColor: AppConstants.red,
+                  ),
+                );
+                return;
+              }
+            } else if (item.product.trackStock &&
                 _quantityOf(item.product) >= item.product.availableQuantity) {
               ScaffoldMessenger.of(sheetContext).showSnackBar(
                 SnackBar(

@@ -8,6 +8,7 @@ import '../data/floor_table_repository.dart';
 import '../models/floor_table_model.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'pos_service.dart';
 
@@ -58,7 +59,8 @@ class FloorTableService {
 
   Future<Map<String, dynamic>> getFloors({bool forceApi = false}) async {
     final locId = await _resolveLocationId();
-    if (!forceApi) {
+    final offlineMode = AppModeController.instance.isOfflineMode;
+    if (!forceApi || offlineMode) {
       final state = FloorPlanState.instance;
       if (state.isReady && state.floors.isNotEmpty) {
         return {'success': true, 'floors': state.floors};
@@ -72,6 +74,9 @@ class FloorTableService {
         if (cached.floors.isNotEmpty) {
           return {'success': true, 'floors': cached.floors};
         }
+      }
+      if (offlineMode) {
+        return {'success': true, 'offline': true, 'floors': <FloorModel>[]};
       }
     }
 
@@ -106,14 +111,16 @@ class FloorTableService {
         'floors': <FloorModel>[],
       };
     } catch (e) {
-      final businessId = await _resolveBusinessId();
-      if (businessId.isNotEmpty) {
-        final cached = await FloorTableRepository.instance.loadCached(
-          businessId,
-          locationId: locId,
-        );
-        if (cached.floors.isNotEmpty) {
-          return {'success': true, 'floors': cached.floors};
+      if (!forceApi || AppModeController.instance.isOfflineMode) {
+        final businessId = await _resolveBusinessId();
+        if (businessId.isNotEmpty) {
+          final cached = await FloorTableRepository.instance.loadCached(
+            businessId,
+            locationId: locId,
+          );
+          if (cached.floors.isNotEmpty) {
+            return {'success': true, 'floors': cached.floors};
+          }
         }
       }
       return ApiErrorHelper.fromException(
@@ -128,7 +135,8 @@ class FloorTableService {
     bool forceApi = false,
   }) async {
     final locId = await _resolveLocationId();
-    if (!forceApi) {
+    final offlineMode = AppModeController.instance.isOfflineMode;
+    if (!forceApi || offlineMode) {
       final state = FloorPlanState.instance;
       if (state.isReady && state.tables.isNotEmpty) {
         return {
@@ -151,6 +159,9 @@ class FloorTableService {
                 : cached.tablesForFloor(floorId),
           };
         }
+      }
+      if (offlineMode) {
+        return {'success': true, 'offline': true, 'tables': <TableModel>[]};
       }
     }
 
@@ -188,19 +199,21 @@ class FloorTableService {
         'tables': <TableModel>[],
       };
     } catch (e) {
-      final businessId = await _resolveBusinessId();
-      if (businessId.isNotEmpty) {
-        final cached = await FloorTableRepository.instance.loadCached(
-          businessId,
-          locationId: locId,
-        );
-        if (cached.tables.isNotEmpty) {
-          return {
-            'success': true,
-            'tables': floorId == null
-                ? cached.tables
-                : cached.tablesForFloor(floorId),
-          };
+      if (!forceApi || AppModeController.instance.isOfflineMode) {
+        final businessId = await _resolveBusinessId();
+        if (businessId.isNotEmpty) {
+          final cached = await FloorTableRepository.instance.loadCached(
+            businessId,
+            locationId: locId,
+          );
+          if (cached.tables.isNotEmpty) {
+            return {
+              'success': true,
+              'tables': floorId == null
+                  ? cached.tables
+                  : cached.tablesForFloor(floorId),
+            };
+          }
         }
       }
       return ApiErrorHelper.fromException(
@@ -215,6 +228,14 @@ class FloorTableService {
     String? businessIdOverride,
     int? locationIdOverride,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': true,
+        'offline': true,
+        'floors': FloorPlanState.instance.floors,
+        'tables': FloorPlanState.instance.tables,
+      };
+    }
     try {
       final businessId = (businessIdOverride != null && businessIdOverride.trim().isNotEmpty)
           ? businessIdOverride.trim()
@@ -286,6 +307,13 @@ class FloorTableService {
     int id,
     String status,
   ) async {
+    if (AppModeController.instance.isOfflineMode) {
+      await FloorPlanState.instance.onTableStatusChanged(
+        tableId: id,
+        status: status,
+      );
+      return {'success': true, 'offline': true};
+    }
     try {
       final businessId = await _resolveBusinessId();
       final locId = await _resolveLocationId();

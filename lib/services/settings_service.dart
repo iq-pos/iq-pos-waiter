@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
+import '../utils/api_error_helper.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 import 'pos_service.dart';
@@ -37,6 +39,12 @@ class SettingsService {
       ValueNotifier<List<TaxGroupModel>>(const []);
   final ValueNotifier<TaxGroupModel?> activeTaxGroupNotifier =
       ValueNotifier<TaxGroupModel?>(null);
+  final ValueNotifier<bool> productBasedTaxAllowedNotifier =
+      ValueNotifier<bool>(false);
+  final ValueNotifier<bool> productBasedTaxEnabledNotifier =
+      ValueNotifier<bool>(false);
+  final ValueNotifier<String> taxModeNotifier =
+      ValueNotifier<String>('overall_tax_only');
   final ValueNotifier<({bool enabled, String type, double value})>
       roundOffNotifier = ValueNotifier(
     (enabled: true, type: kRoundOffTypeUp, value: 0.05),
@@ -49,6 +57,9 @@ class SettingsService {
   List<TaxItemModel> _cachedTaxes = const [];
   List<TaxGroupModel> _cachedTaxGroups = const [];
   TaxGroupModel? _cachedActiveTaxGroup;
+  bool _cachedProductBasedTaxAllowed = false;
+  bool _cachedProductBasedTaxEnabled = false;
+  String _cachedTaxMode = 'overall_tax_only';
   ({bool enabled, String type, double value}) _cachedRoundOff = (
     enabled: true,
     type: kRoundOffTypeUp,
@@ -67,6 +78,44 @@ class SettingsService {
   List<TaxGroupModel> get cachedTaxGroups => _cachedTaxGroups;
   TaxGroupModel? get cachedActiveTaxGroup => _cachedActiveTaxGroup;
   TaxGroupModel? getActiveTaxGroupSync() => _cachedActiveTaxGroup;
+  bool get productBasedTaxAllowedSync => _cachedProductBasedTaxAllowed;
+  bool get productBasedTaxEnabledSync =>
+      _cachedProductBasedTaxAllowed && _cachedProductBasedTaxEnabled;
+  String get taxModeSync => _cachedTaxMode;
+
+  static String deriveTaxMode({
+    TaxGroupModel? activeTaxGroup,
+    bool productBasedTaxAllowed = false,
+    bool productBasedTaxEnabled = false,
+  }) {
+    final hasGroup = activeTaxGroup != null &&
+        activeTaxGroup.id > 0 &&
+        activeTaxGroup.taxes.isNotEmpty;
+    final pTaxOn = productBasedTaxAllowed && productBasedTaxEnabled;
+    if (hasGroup && pTaxOn) return 'tax_group_with_product_tax';
+    if (!hasGroup && pTaxOn) return 'overall_tax_with_product_tax';
+    if (hasGroup) return 'tax_group_only';
+    return 'overall_tax_only';
+  }
+
+  static String formatTaxModeLabel(String mode) {
+    switch (mode) {
+      case 'tax_group_with_product_tax':
+        return 'Tax Group + Product-Based Tax';
+      case 'overall_tax_with_product_tax':
+        return 'Overall Tax + Product-Based Tax';
+      case 'tax_group_only':
+        return 'Tax Group Only';
+      case 'overall_tax_only':
+      default:
+        return 'Overall Tax Only';
+    }
+  }
+
+  Future<bool> getProductBasedTaxEnabled() async {
+    await ensureLoaded();
+    return productBasedTaxEnabledSync;
+  }
   ({bool enabled, String type, double value}) getRoundOffSettingsSync() =>
       _cachedRoundOff;
   List<FloorModel> get cachedFloors => _cachedFloors;
@@ -166,6 +215,9 @@ class SettingsService {
     _cachedTaxes = const [];
     _cachedTaxGroups = const [];
     _cachedActiveTaxGroup = null;
+    _cachedProductBasedTaxAllowed = false;
+    _cachedProductBasedTaxEnabled = false;
+    _cachedTaxMode = 'overall_tax_only';
     _cachedRoundOff = (enabled: true, type: kRoundOffTypeUp, value: 0.05);
     _cachedFloors = const [];
     _cachedTables = const [];
@@ -177,6 +229,9 @@ class SettingsService {
     taxesNotifier.value = _cachedTaxes;
     taxGroupsNotifier.value = _cachedTaxGroups;
     activeTaxGroupNotifier.value = null;
+    productBasedTaxAllowedNotifier.value = false;
+    productBasedTaxEnabledNotifier.value = false;
+    taxModeNotifier.value = 'overall_tax_only';
     roundOffNotifier.value = _cachedRoundOff;
   }
 
@@ -213,6 +268,9 @@ class SettingsService {
         AppConstants.prefTaxGroupsJson,
         AppConstants.prefActiveTaxGroupId,
         AppConstants.prefActiveTaxGroupJson,
+        AppConstants.prefProductBasedTaxAllowed,
+        AppConstants.prefProductBasedTaxEnabled,
+        AppConstants.prefTaxMode,
         AppConstants.prefSyncedFloorsJson,
         AppConstants.prefSyncedTablesJson,
         AppConstants.prefSyncedPaymentMethodsJson,
@@ -293,6 +351,24 @@ class SettingsService {
       await getLocalTaxes(forceReload: true);
       await getLocalTaxGroups(forceReload: true);
       await getLocalActiveTaxGroup(forceReload: true);
+
+      final pTaxAllowed =
+          prefs.getBool(AppConstants.prefProductBasedTaxAllowed) ?? false;
+      final pTaxEnabledRaw =
+          prefs.getBool(AppConstants.prefProductBasedTaxEnabled) ?? false;
+      final effectivePTaxEnabled = pTaxAllowed && pTaxEnabledRaw;
+      final savedTaxMode = prefs.getString(AppConstants.prefTaxMode) ??
+          deriveTaxMode(
+            activeTaxGroup: _cachedActiveTaxGroup,
+            productBasedTaxAllowed: pTaxAllowed,
+            productBasedTaxEnabled: effectivePTaxEnabled,
+          );
+      _cachedProductBasedTaxAllowed = pTaxAllowed;
+      _cachedProductBasedTaxEnabled = effectivePTaxEnabled;
+      _cachedTaxMode = savedTaxMode;
+      productBasedTaxAllowedNotifier.value = pTaxAllowed;
+      productBasedTaxEnabledNotifier.value = effectivePTaxEnabled;
+      taxModeNotifier.value = savedTaxMode;
 
       final roEnabled = prefs.getBool(AppConstants.prefRoundOffEnabled) ??
           prefs.getBool(AppConstants.prefSyncedRoundOffEnabled) ??
@@ -613,6 +689,13 @@ class SettingsService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'success': false,
+        'offline_mode': true,
+        'message': 'Settings sync is unavailable in Offline Mode.',
+      };
+    }
     double? tax;
     bool? roundOffEnabled;
     String? roundOffType;
@@ -623,6 +706,9 @@ class SettingsService {
     bool? customerCreditsEnabled;
     bool? customerPointsEnabled;
     bool? salesCommissionEnabled;
+    bool? productBasedTaxAllowed;
+    bool? productBasedTaxEnabled;
+    String? syncedTaxMode;
     int? qrOrderType;
     Map<String, dynamic>? settingsObj;
     List<FloorModel>? floors;
@@ -643,17 +729,11 @@ class SettingsService {
     final reqHeaders = await _headers(businessId: bId, locationId: locId);
 
     void recordFailure(http.Response response) {
-      try {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map && decoded['message'] != null) {
-          final msg = decoded['message'].toString().trim();
-          if (msg.isNotEmpty) {
-            errors.add(msg);
-            return;
-          }
-        }
-      } catch (_) {}
-      errors.add('Sync failed (HTTP ${response.statusCode}).');
+      final parsed = ApiErrorHelper.fromHttpResponse(response);
+      final msg = parsed['message']?.toString().trim() ?? '';
+      errors.add(
+        msg.isNotEmpty ? msg : ApiErrorHelper.somethingWentWrongMessage,
+      );
     }
 
     // ── 1. Unified Sync Endpoint ───────────────────────────────────
@@ -823,6 +903,29 @@ class SettingsService {
             hasActiveTaxGroupField = true;
           }
 
+          if (body.containsKey('product_based_tax_allowed') ||
+              (settingsObj != null &&
+                  settingsObj.containsKey('product_based_tax_allowed'))) {
+            productBasedTaxAllowed = _parseBool(
+              body['product_based_tax_allowed'] ??
+                  settingsObj?['product_based_tax_allowed'],
+              fallback: false,
+            );
+          }
+          if (body.containsKey('product_based_tax_enabled') ||
+              (settingsObj != null &&
+                  settingsObj.containsKey('product_based_tax_enabled'))) {
+            productBasedTaxEnabled = _parseBool(
+              body['product_based_tax_enabled'] ??
+                  settingsObj?['product_based_tax_enabled'],
+              fallback: false,
+            );
+          }
+          final rawMode = body['tax_mode'] ?? settingsObj?['tax_mode'];
+          if (rawMode != null && rawMode.toString().trim().isNotEmpty) {
+            syncedTaxMode = rawMode.toString().trim();
+          }
+
           final rawOrderType = body['order_type'] ??
               body['qr_order_type'] ??
               settingsObj?['qr_order_type'];
@@ -839,7 +942,10 @@ class SettingsService {
         recordFailure(response);
       }
     } catch (e) {
-      errors.add('Unable to reach server to sync settings.');
+      final err = ApiErrorHelper.fromException(e);
+      errors.add(
+        err['message']?.toString() ?? ApiErrorHelper.internetUnavailableMessage,
+      );
       debugPrint('SubTerminal SyncSettings error: $e');
     }
 
@@ -950,6 +1056,25 @@ class SettingsService {
               );
               syncedActiveTaxGroupId ??=
                   syncedActiveTaxGroup.id > 0 ? syncedActiveTaxGroup.id : null;
+            }
+            if (productBasedTaxAllowed == null &&
+                body.containsKey('product_based_tax_allowed')) {
+              productBasedTaxAllowed = _parseBool(
+                body['product_based_tax_allowed'],
+                fallback: false,
+              );
+            }
+            if (productBasedTaxEnabled == null &&
+                body.containsKey('product_based_tax_enabled')) {
+              productBasedTaxEnabled = _parseBool(
+                body['product_based_tax_enabled'],
+                fallback: false,
+              );
+            }
+            if (syncedTaxMode == null &&
+                body['tax_mode'] != null &&
+                body['tax_mode'].toString().trim().isNotEmpty) {
+              syncedTaxMode = body['tax_mode'].toString().trim();
             }
           }
         }
@@ -1099,6 +1224,45 @@ class SettingsService {
       await saveLocalActiveTaxGroup(refreshed);
     }
 
+    if (productBasedTaxAllowed != null ||
+        productBasedTaxEnabled != null ||
+        syncedTaxMode != null) {
+      final nextAllowed = productBasedTaxAllowed ?? _cachedProductBasedTaxAllowed;
+      final rawEnabled = productBasedTaxEnabled ?? _cachedProductBasedTaxEnabled;
+      final nextEnabled = nextAllowed && rawEnabled;
+      final nextMode = syncedTaxMode ??
+          deriveTaxMode(
+            activeTaxGroup: _cachedActiveTaxGroup,
+            productBasedTaxAllowed: nextAllowed,
+            productBasedTaxEnabled: nextEnabled,
+          );
+      _cachedProductBasedTaxAllowed = nextAllowed;
+      _cachedProductBasedTaxEnabled = nextEnabled;
+      _cachedTaxMode = nextMode;
+      productBasedTaxAllowedNotifier.value = nextAllowed;
+      productBasedTaxEnabledNotifier.value = nextEnabled;
+      taxModeNotifier.value = nextMode;
+      try {
+        await prefs?.setBool(
+          AppConstants.prefProductBasedTaxAllowed,
+          nextAllowed,
+        );
+        await prefs?.setBool(
+          AppConstants.prefProductBasedTaxEnabled,
+          nextEnabled,
+        );
+        await prefs?.setString(AppConstants.prefTaxMode, nextMode);
+      } catch (_) {}
+    } else {
+      final nextMode = deriveTaxMode(
+        activeTaxGroup: _cachedActiveTaxGroup,
+        productBasedTaxAllowed: _cachedProductBasedTaxAllowed,
+        productBasedTaxEnabled: productBasedTaxEnabledSync,
+      );
+      _cachedTaxMode = nextMode;
+      taxModeNotifier.value = nextMode;
+    }
+
     if (floors != null) {
       _cachedFloors = List.unmodifiable(floors);
       try {
@@ -1245,6 +1409,9 @@ class SettingsService {
         syncedTaxGroups != null ||
         hasActiveTaxGroupField ||
         syncedActiveTaxGroup != null ||
+        productBasedTaxAllowed != null ||
+        productBasedTaxEnabled != null ||
+        syncedTaxMode != null ||
         floors != null ||
         tables != null ||
         paymentMethods != null ||

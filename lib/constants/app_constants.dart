@@ -55,6 +55,11 @@ class AppConstants {
   static const String prefTaxGroupsJson = 'synced_tax_groups_json';
   static const String prefActiveTaxGroupId = 'synced_active_tax_group_id';
   static const String prefActiveTaxGroupJson = 'synced_active_tax_group_json';
+  static const String prefProductBasedTaxAllowed =
+      'synced_product_based_tax_allowed';
+  static const String prefProductBasedTaxEnabled =
+      'synced_product_based_tax_enabled';
+  static const String prefTaxMode = 'synced_tax_mode';
   static const String prefRoundOffEnabled = 'configured_round_off_enabled';
   static const String prefRoundOffType = 'configured_round_off_type';
   static const String prefRoundOffValue = 'configured_round_off_value';

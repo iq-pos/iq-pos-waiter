@@ -318,7 +318,7 @@ void main() {
         ]),
       );
       final versionRows = await rawDb.rawQuery('PRAGMA user_version');
-      expect(versionRows.first['user_version'], 9);
+      expect(versionRows.first['user_version'], 11);
       final rawProdRows = await rawDb.rawQuery(
         'SELECT label_printer_enabled, location_id FROM products WHERE business_id = ? AND id = ?',
         ['988', 101],

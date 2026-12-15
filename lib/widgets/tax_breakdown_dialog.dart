@@ -11,9 +11,13 @@ Future<void> showCartTaxBreakdownDialog(
   BuildContext context, {
   required OrderPricingBreakdown pricing,
 }) async {
-  if (!pricing.hasTaxGroup) return;
-  final groupLabel =
-      '${pricing.taxGroupName} (${formatTaxPercentLabel(pricing.taxPercentage)}%)';
+  if (!pricing.hasDetailedTaxes || pricing.taxBreakdown.isEmpty) return;
+  final hasPw = pricing.hasProductWiseTax;
+  final subtitle = hasPw
+      ? 'Mixed Cart Tax (${formatTaxPercentLabel(pricing.taxPercentage)}%)'
+      : (pricing.hasTaxGroup
+          ? '${pricing.taxGroupName} (${formatTaxPercentLabel(pricing.taxPercentage)}%)'
+          : 'Tax Breakdown (${formatTaxPercentLabel(pricing.taxPercentage)}%)');
 
   await showDialog<void>(
     context: context,
@@ -53,7 +57,7 @@ Future<void> showCartTaxBreakdownDialog(
                   ),
                 ),
                 Text(
-                  groupLabel,
+                  subtitle,
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -78,13 +82,43 @@ Future<void> showCartTaxBreakdownDialog(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      child: Text(
-                        item.label,
-                        style: GoogleFonts.inter(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppConstants.textDark,
-                        ),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              item.label,
+                              style: GoogleFonts.inter(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppConstants.textDark,
+                              ),
+                            ),
+                          ),
+                          if (item.taxSource == 'product_wise') ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppConstants.greenLight,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: AppConstants.greenBorder,
+                                ),
+                              ),
+                              child: Text(
+                                'Product Tax',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppConstants.greenDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     Text(
@@ -160,8 +194,13 @@ class CartTaxSummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final pctLabel = formatTaxPercentLabel(pricing.taxPercentage);
 
-    if (pricing.hasTaxGroup) {
-      final groupLabel = '${pricing.taxGroupName} ($pctLabel%)';
+    if (pricing.hasDetailedTaxes && pricing.taxBreakdown.isNotEmpty) {
+      final hasPw = pricing.hasProductWiseTax;
+      final groupLabel = hasPw
+          ? 'Mixed Tax ($pctLabel%)'
+          : (pricing.hasTaxGroup
+              ? '${pricing.taxGroupName} ($pctLabel%)'
+              : pricing.taxBreakdown.first.label);
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [

@@ -3,9 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
+import '../data/offline_order_sqlite.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
+import '../utils/api_error_helper.dart';
 import '../utils/order_pricing.dart';
+import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 import 'settings_service.dart';
@@ -27,14 +30,19 @@ class ActiveTableOrder {
   /// The open order, or null when the table has none.
   final Map<String, dynamic>? order;
 
+  /// Localized failure detail when [available] is false.
+  final String? errorMessage;
+
   const ActiveTableOrder.found(Map<String, dynamic> this.order)
-      : available = true;
+      : available = true,
+        errorMessage = null;
 
   const ActiveTableOrder.none()
       : available = true,
-        order = null;
+        order = null,
+        errorMessage = null;
 
-  const ActiveTableOrder.unavailable()
+  const ActiveTableOrder.unavailable([this.errorMessage])
       : available = false,
         order = null;
 
@@ -234,7 +242,7 @@ class PosService {
           )
           .timeout(const Duration(seconds: 15));
 
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body = ApiErrorHelper.fromHttpResponse(response);
 
       if (body['success'] == true) {
         final raw = body['terminals'] as List<dynamic>? ?? [];
@@ -246,16 +254,16 @@ class PosService {
       }
 
       return {
+        ...body,
         'success': false,
-        'message': body['message'] ?? 'Could not load terminals.',
+        'message': body['message'] ?? ApiErrorHelper.somethingWentWrongMessage,
         'terminals': <TerminalModel>[],
       };
     } catch (e) {
-      return {
-        'success': false,
-        'message': 'Unable to reach the server. Check your connection.',
-        'terminals': <TerminalModel>[],
-      };
+      return ApiErrorHelper.fromException(
+        e,
+        extra: {'terminals': <TerminalModel>[]},
+      );
     }
   }
 
@@ -266,6 +274,10 @@ class PosService {
     int? locationId,
     String? businessId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {'requestSucceeded': true, 'isOpen': true, 'offline': true};
+    }
+
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -288,8 +300,10 @@ class PosService {
           )
           .timeout(const Duration(seconds: 10));
 
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-      if (response.statusCode >= 200 && response.statusCode < 300 && body['success'] == true) {
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          body['success'] == true) {
         return {
           'requestSucceeded': true,
           'isOpen': body['isOpen'] == true,
@@ -297,16 +311,17 @@ class PosService {
       }
 
       return {
+        ...body,
         'requestSucceeded': false,
         'isOpen': false,
-        'message': body['message']?.toString() ?? 'Could not verify Cash Register status.',
+        'message': body['message']?.toString() ??
+            ApiErrorHelper.somethingWentWrongMessage,
       };
-    } catch (_) {
-      return {
-        'requestSucceeded': false,
-        'isOpen': false,
-        'message': 'Unable to reach the server. Check your connection.',
-      };
+    } catch (e) {
+      return ApiErrorHelper.fromException(
+        e,
+        extra: {'requestSucceeded': false, 'isOpen': false},
+      );
     }
   }
 
@@ -322,6 +337,9 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const CategoryFetch.failed('Offline Mode is active.');
+    }
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -340,10 +358,10 @@ class PosService {
             ),
           )
           .timeout(const Duration(seconds: 15));
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body = ApiErrorHelper.fromHttpResponse(response);
       if (body['success'] != true) {
         return CategoryFetch.failed(
-          body['message']?.toString() ?? 'Could not load categories.',
+          body['message']?.toString() ?? ApiErrorHelper.somethingWentWrongMessage,
         );
       }
 
@@ -353,8 +371,11 @@ class PosService {
             .where((c) => c.isActive)
             .toList(),
       );
-    } catch (_) {
-      return CategoryFetch.failed('Could not reach the server.');
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      return CategoryFetch.failed(
+        err['message']?.toString() ?? ApiErrorHelper.somethingWentWrongMessage,
+      );
     }
   }
 
@@ -374,6 +395,9 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const ProductPageFetch.failed('Offline Mode is active.');
+    }
     try {
       final tid = _terminal?.id;
       final bizId = await _resolveBusinessId(businessId);
@@ -401,10 +425,10 @@ class PosService {
             ),
           )
           .timeout(const Duration(seconds: 20));
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body = ApiErrorHelper.fromHttpResponse(response);
       if (body['success'] != true) {
         return ProductPageFetch.failed(
-          body['message']?.toString() ?? 'Could not load products.',
+          body['message']?.toString() ?? ApiErrorHelper.somethingWentWrongMessage,
         );
       }
 
@@ -418,8 +442,11 @@ class PosService {
             ? (int.tryParse('${pagination['totalPages']}') ?? 1)
             : 1,
       );
-    } catch (_) {
-      return ProductPageFetch.failed('Could not reach the server.');
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      return ProductPageFetch.failed(
+        err['message']?.toString() ?? ApiErrorHelper.somethingWentWrongMessage,
+      );
     }
   }
 
@@ -429,6 +456,14 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {
+        'sync_required': false,
+        'pending_count': 0,
+        'reachable': true,
+        'offline_mode': true,
+      };
+    }
     final tid = _terminal?.id;
     if (tid == null || tid <= 0) {
       return {
@@ -457,33 +492,30 @@ class PosService {
             ),
           )
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        return {
-          'sync_required': false,
-          'pending_count': 0,
-          'reachable': false,
-          'failure_reason': 'server_error',
-        };
-      }
-      final body = jsonDecode(response.body);
-      if (body is Map<String, dynamic> && body['success'] == true) {
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (response.statusCode == 200 && body['success'] == true) {
         return {
           ...body,
           'reachable': true,
         };
       }
       return {
+        ...body,
         'sync_required': false,
         'pending_count': 0,
         'reachable': false,
-        'failure_reason': 'server_error',
+        'failure_reason': body['message']?.toString() ??
+            ApiErrorHelper.somethingWentWrongMessage,
       };
-    } catch (_) {
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
       return {
+        ...err,
         'sync_required': false,
         'pending_count': 0,
         'reachable': false,
-        'failure_reason': 'offline',
+        'failure_reason': err['message']?.toString() ??
+            ApiErrorHelper.somethingWentWrongMessage,
       };
     }
   }
@@ -494,6 +526,7 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return null;
     try {
       final tid = _terminal?.id;
       final bizId = await _resolveBusinessId(businessId);
@@ -536,6 +569,9 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const ModifierSyncBundle();
+    }
     final bizId = await _resolveBusinessId(businessId);
     if (bizId.isEmpty) return const ModifierSyncBundle();
 
@@ -595,6 +631,9 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return {'success': false, 'unsupported': true, 'offline_mode': true};
+    }
     final tid = _terminal?.id;
     if (tid == null || tid <= 0) {
       return {'success': false, 'unsupported': true};
@@ -622,13 +661,9 @@ class PosService {
       if (response.statusCode == 404) {
         return {'success': false, 'unsupported': true};
       }
-      final body = jsonDecode(response.body);
-      if (body is Map<String, dynamic>) {
-        return body;
-      }
-      return {'success': false, 'message': 'Unexpected sync response.'};
-    } catch (_) {
-      return {'success': false, 'message': 'Could not reach the server.'};
+      return ApiErrorHelper.fromHttpResponse(response);
+    } catch (e) {
+      return ApiErrorHelper.fromException(e);
     }
   }
 
@@ -643,6 +678,7 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return false;
     final tid = _terminal?.id;
     if (tid == null || tid <= 0) return true;
 
@@ -695,6 +731,7 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return [];
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -728,6 +765,7 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return [];
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -765,6 +803,7 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) return false;
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -817,6 +856,10 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      return const ActiveTableOrder.unavailable();
+    }
+
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -841,8 +884,10 @@ class PosService {
           )
           .timeout(const Duration(seconds: 15));
 
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-      if (body['success'] != true) return const ActiveTableOrder.unavailable();
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (body['success'] != true) {
+        return ActiveTableOrder.unavailable(body['message']?.toString());
+      }
 
       final orders = body['orders'] as List<dynamic>? ?? [];
       if (orders.isEmpty) return const ActiveTableOrder.none();
@@ -850,8 +895,9 @@ class PosService {
       return ActiveTableOrder.found(
         Map<String, dynamic>.from(orders.first as Map),
       );
-    } catch (_) {
-      return const ActiveTableOrder.unavailable();
+    } catch (e) {
+      final err = ApiErrorHelper.fromException(e);
+      return ActiveTableOrder.unavailable(err['message']?.toString());
     }
   }
 
@@ -890,7 +936,10 @@ class PosService {
     // Same order of operations as the main POS: discount comes off the
     // subtotal first, then active Tax Group (or fallback Normal Tax) applies,
     // and finally Round-Off (Round Up / Round Down) produces the payable total.
-    await SettingsService.instance.ensureLoaded(forceReload: true);
+    // Strict Mode-Based Execution: NEVER force-reload settings over HTTP when
+    // Offline Mode is selected (even when internet is available).
+    final isOfflineMode = AppModeController.instance.isOfflineMode;
+    await SettingsService.instance.ensureLoaded(forceReload: !isOfflineMode);
     final effectiveTaxPct =
         taxPercentage ?? await SettingsService.instance.getTaxPercentage();
     final effectiveTaxGroup = taxGroup ??
@@ -908,6 +957,10 @@ class PosService {
             ? roundOffValue
             : roCfg.value;
 
+    final pTaxEnabled = await SettingsService.instance.getProductBasedTaxEnabled();
+    final availTaxes = SettingsService.instance.cachedTaxes;
+    final availGroups = SettingsService.instance.cachedTaxGroups;
+
     final pricing = OrderPricing.computeTotals(
       subtotal: items.fold<double>(0, (sum, i) => sum + i.lineTotal),
       normalDiscountType: discountType,
@@ -917,15 +970,98 @@ class PosService {
       roundOffEnabled: effectiveRoEnabled,
       roundOffType: effectiveRoType,
       roundOffValue: effectiveRoValue,
+      productBasedTaxEnabled: pTaxEnabled,
       items: items
           .map(
-            (i) => OrderPricingItem(
-              productId: i.product.id,
+            (i) => OrderPricingItem.fromProduct(
+              i.product,
               lineSubtotal: i.lineTotal,
+              productBasedTaxEnabled: pTaxEnabled,
+              availableTaxes: availTaxes,
+              availableTaxGroups: availGroups,
             ),
           )
           .toList(),
     );
+
+    final serializedItems = List<Map<String, dynamic>>.generate(items.length, (idx) {
+      final base = items[idx].toOrderItem();
+      if (idx < pricing.itemTaxBreakdowns.length) {
+        final tb = pricing.itemTaxBreakdowns[idx];
+        base['tax_breakdown'] = tb.toJson();
+        if (tb.productTaxEnabled) {
+          base['product_tax_enabled'] = true;
+        }
+      }
+      return base;
+    });
+
+    if (AppModeController.instance.isOfflineMode) {
+      if (orderType == typeDineIn) {
+        return {
+          'success': false,
+          'message':
+              'Primary POS Offline Mode does not support Dine-In ordering from Sub-Terminals.',
+        };
+      }
+      final resolvedBizId = await _resolveBusinessId(businessId);
+      final resolvedLocId = await _resolveLocationId(locationId);
+      final user = await AuthService.instance.getStoredUser();
+      final offlinePayload = <String, dynamic>{
+        'client_order_uuid': AppModeController.generateUuidV4(),
+        'offline_created_at': DateTime.now().toUtc().toIso8601String(),
+        if (resolvedBizId.isNotEmpty) 'business_id': resolvedBizId,
+        if (resolvedLocId != null && resolvedLocId > 0)
+          'location_id': resolvedLocId,
+        'terminal_id': _terminal?.id,
+        if (_terminal != null) 'terminal_name': _terminal!.terminalName,
+        if (_terminal != null) 'terminal_type': _terminal!.terminalType,
+        if (user != null) 'created_by_user_id': user.id,
+        if (user != null) 'created_by_username': user.username,
+        'items': serializedItems,
+        'product_based_tax_enabled': pTaxEnabled,
+        'subtotal': pricing.subtotal,
+        'discount_type': discountType,
+        'discount_value': discountValue,
+        'discount_amount': pricing.normalDiscountAmount,
+        'tax_percentage': pricing.taxPercentage,
+        'tax_amount': pricing.taxAmount,
+        'tax_group_id': pricing.taxGroupId,
+        if (pricing.taxGroupName != null && pricing.taxGroupName!.isNotEmpty)
+          'tax_group_name': pricing.taxGroupName,
+        if (pricing.taxBreakdown.isNotEmpty)
+          'tax_breakdown': pricing.taxBreakdown.map((t) => t.toJson()).toList(),
+        if (pricing.itemTaxBreakdowns.isNotEmpty)
+          'item_tax_breakdowns':
+              pricing.itemTaxBreakdowns.map((t) => t.toJson()).toList(),
+        'original_amount': pricing.originalAmount,
+        'round_off_amount': pricing.roundOffAmount,
+        'payable_amount': pricing.payableAmount,
+        'round_off_enabled': pricing.roundOffEnabled,
+        'round_off_type': pricing.roundOffType,
+        'round_off_value': pricing.roundOffValue,
+        'grand_total': pricing.payableAmount,
+        'order_status': orderStatus,
+        'offline_kitchen_status':
+            orderStatus == 'Completed' ? 'KitchenIn' : 'Pending',
+        'requires_kitchen_prep': true,
+        'order_type': orderType,
+        'customer_name': customerName,
+        'payment_method': paymentMethod,
+      };
+
+      final saved = await OfflineOrderSqlite.instance.saveOfflineQuickSaleOrder(
+        offlinePayload,
+      );
+      return {
+        'success': true,
+        'offline': true,
+        'order_id': saved['id'],
+        'order_number': saved['order_number'],
+        'client_order_uuid': saved['client_order_uuid'],
+        'order': saved,
+      };
+    }
 
     try {
       final resolvedBizId = await _resolveBusinessId(businessId);
@@ -952,6 +1088,7 @@ class PosService {
                 'location_id': resolvedLocId,
               'terminal_id': _terminal?.id,
               'items': items.map((i) => i.toOrderItem()).toList(),
+              'product_based_tax_enabled': pTaxEnabled,
               'subtotal': pricing.subtotal,
               'discount_type': discountType,
               'discount_value': discountValue,
@@ -988,12 +1125,9 @@ class PosService {
           )
           .timeout(const Duration(seconds: 20));
 
-      return jsonDecode(response.body) as Map<String, dynamic>;
+      return ApiErrorHelper.fromHttpResponse(response);
     } catch (e) {
-      return {
-        'success': false,
-        'message': 'Could not send the order. Check your connection.',
-      };
+      return ApiErrorHelper.fromException(e);
     }
   }
 }

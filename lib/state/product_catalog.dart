@@ -6,10 +6,12 @@ import 'package:flutter/foundation.dart';
 import '../data/product_cache.dart';
 import '../data/product_repository.dart';
 import '../models/models.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/image_sync_service.dart';
 import '../services/location_service.dart';
 import '../services/pos_service.dart';
+import '../utils/api_error_helper.dart';
 import '../utils/serving_schedule_helper.dart';
 
 // ══════════════════════════════════════════════════════
@@ -273,6 +275,19 @@ class ProductCatalog extends ChangeNotifier {
         return;
       }
 
+      if (AppModeController.instance.isOfflineMode) {
+        _publish(
+          products: const <ProductModel>[],
+          categories: const <CategoryModel>[],
+          modifiers: const <ModifierModel>[],
+          modifierSets: const <ModifierSetModel>[],
+          syncedAt: null,
+        );
+        _status = ProductCatalogStatus.ready;
+        notifyListeners();
+        return;
+      }
+
       // Empty local store — initial full synchronization.
       await _sync(forceFull: true);
     } finally {
@@ -305,6 +320,11 @@ class ProductCatalog extends ChangeNotifier {
   /// - Otherwise uses incremental delta sync when a cached catalogue and active
   ///   terminal exist, falling back to full sync on first run.
   Future<bool> refresh({bool forceFull = false}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      _lastError = 'Product synchronization is unavailable in Offline Mode.';
+      notifyListeners();
+      return false;
+    }
     if (_isRefreshing) return false;
     return _sync(forceFull: forceFull);
   }
@@ -312,6 +332,11 @@ class ProductCatalog extends ChangeNotifier {
   /// Executes incremental delta synchronization (`/api/products/sync-delta`
   /// plus modifier/image deltas), or full sync if no local catalog exists yet.
   Future<bool> syncPendingUpdates() async {
+    if (AppModeController.instance.isOfflineMode) {
+      _lastError = 'Product synchronization is unavailable in Offline Mode.';
+      notifyListeners();
+      return false;
+    }
     if (_isRefreshing) return false;
 
     _isRefreshing = true;
@@ -371,6 +396,11 @@ class ProductCatalog extends ChangeNotifier {
     List<int>? productIds, {
     bool syncModifiersToo = false,
   }) async {
+    if (AppModeController.instance.isOfflineMode) {
+      _lastError = 'Product synchronization is unavailable in Offline Mode.';
+      notifyListeners();
+      return false;
+    }
     if (_isRefreshing) return false;
 
     final ids = (productIds ?? const <int>[])
@@ -485,7 +515,9 @@ class ProductCatalog extends ChangeNotifier {
       _status = ProductCatalogStatus.ready;
       return true;
     } catch (e) {
-      _lastError = 'Unable to synchronize updated products.';
+      final err = ApiErrorHelper.fromException(e);
+      _lastError = err['message']?.toString() ??
+          ApiErrorHelper.somethingWentWrongMessage;
       _status = ProductCatalogStatus.ready;
       return false;
     } finally {
@@ -515,6 +547,12 @@ class ProductCatalog extends ChangeNotifier {
   }
 
   Future<bool> _sync({bool forceFull = false}) async {
+    if (AppModeController.instance.isOfflineMode) {
+      _lastError = 'Product synchronization is unavailable in Offline Mode.';
+      _status = ProductCatalogStatus.ready;
+      notifyListeners();
+      return false;
+    }
     _isRefreshing = true;
     _lastError = null;
     notifyListeners();
@@ -681,6 +719,37 @@ class ProductCatalog extends ChangeNotifier {
     _filterKey = key;
     _filterResult = List.unmodifiable(sorted);
     return _filterResult;
+  }
+
+  /// Resolves an exact SKU or barcode scan in memory (variations first, then
+  /// parent product) so handheld keyboard scanners work without network latency.
+  ProductScanMatch? findScanMatchByCode(String code) {
+    final wanted = code.trim().toLowerCase();
+    if (wanted.isEmpty) return null;
+    for (final p in _products) {
+      if (!p.isActive) continue;
+      for (final v in p.variations) {
+        if (v.sku.trim().toLowerCase() == wanted) {
+          return ProductScanMatch(product: p, matchedVariation: v);
+        }
+      }
+    }
+    for (final p in _products) {
+      if (!p.isActive) continue;
+      for (final v in p.variations) {
+        if ((v.barcode ?? '').trim().toLowerCase() == wanted) {
+          return ProductScanMatch(product: p, matchedVariation: v);
+        }
+      }
+    }
+    for (final p in _products) {
+      if (!p.isActive) continue;
+      if ((p.sku ?? '').trim().toLowerCase() == wanted ||
+          (p.barcode ?? '').trim().toLowerCase() == wanted) {
+        return ProductScanMatch(product: p);
+      }
+    }
+    return null;
   }
 
   /// Puts the catalogue back to a just-started state (for tests).

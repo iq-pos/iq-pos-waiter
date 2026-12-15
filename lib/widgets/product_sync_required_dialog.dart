@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
+import '../services/app_mode_controller.dart';
 import '../services/pos_service.dart';
 import '../state/product_catalog.dart';
+import '../utils/api_error_helper.dart';
 
 enum SubTerminalSyncGateResult {
   upToDate,
@@ -32,6 +34,10 @@ Future<SubTerminalSyncGateResult> checkSubTerminalProductSync(
   List<int>? pendingModifierSetIds,
   bool forcePrompt = false,
 }) async {
+  if (AppModeController.instance.isOfflineMode) {
+    return SubTerminalSyncGateResult.upToDate;
+  }
+
   int count = pendingCount ?? 0;
   String? promptMessage = message;
   List<int> productIds = pendingProductIds ?? const [];
@@ -49,7 +55,7 @@ Future<SubTerminalSyncGateResult> checkSubTerminalProductSync(
             content: Text(
               status['failure_reason']?.toString().isNotEmpty == true
                   ? status['failure_reason'].toString()
-                  : 'Unable to reach Primary POS to check product updates.',
+                  : ApiErrorHelper.somethingWentWrongMessage,
             ),
             backgroundColor: AppConstants.red,
           ),

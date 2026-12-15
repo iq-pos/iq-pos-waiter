@@ -129,6 +129,20 @@ class ProductRepository {
         'scan lookup',
       );
 
+  Future<ProductScanMatch?> findCachedScanMatchByCode(
+    String businessId,
+    String code, {
+    int? locationId,
+  }) =>
+      _guard<ProductScanMatch?>(
+        () => cache.findScanMatchByCode(
+          businessId,
+          code,
+          locationId: _effectiveLocationId(locationId),
+        ),
+        'variation scan lookup',
+      );
+
   Future<List<ProductModel>> searchCachedProducts(
     String businessId,
     String query, {

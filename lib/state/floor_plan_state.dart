@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../data/floor_table_cache.dart';
 import '../data/floor_table_repository.dart';
 import '../models/floor_table_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import '../services/pos_service.dart';
@@ -111,6 +112,17 @@ class FloorPlanState extends ChangeNotifier {
       return;
     }
 
+    if (AppModeController.instance.isOfflineMode) {
+      _floors = const [];
+      _tables = const [];
+      _rebuildIndexes();
+      _status = FloorPlanStatus.ready;
+      _lastError = null;
+      _lastErrorOffline = false;
+      notifyListeners();
+      return;
+    }
+
     final result = await repository.syncAll(
       businessId: businessId,
       locationId: locationId,
@@ -188,6 +200,7 @@ class FloorPlanState extends ChangeNotifier {
 
   /// Forces a full refresh of floors & tables from API into SQLite.
   Future<bool> refresh() async {
+    if (AppModeController.instance.isOfflineMode) return false;
     if (_isRefreshing) return false;
 
     _isRefreshing = true;
@@ -230,6 +243,7 @@ class FloorPlanState extends ChangeNotifier {
 
   Future<bool> _runLaunchStatusSync() async {
     await ensureLoaded();
+    if (AppModeController.instance.isOfflineMode) return true;
 
     final businessId =
         _businessId.isNotEmpty ? _businessId : await resolveBusinessId();

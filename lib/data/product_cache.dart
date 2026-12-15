@@ -8,9 +8,17 @@ import '../models/models.dart';
 //  for Products, Categories, Modifiers, Modifier Sets, and local images.
 // ══════════════════════════════════════════════════════
 
-/// The lowercased haystack a product is searched by.
-String productSearchText(ProductModel product) =>
-    '${product.name} ${product.sku ?? ''}'.toLowerCase();
+/// The lowercased haystack a product is searched by (includes variation SKUs,
+/// barcodes, and combination labels when product variations are enabled).
+String productSearchText(ProductModel product) {
+  if (!product.hasVariations || product.variations.isEmpty) {
+    return '${product.name} ${product.sku ?? ''}'.toLowerCase();
+  }
+  final varTokens = product.variations
+      .map((v) => '${v.sku} ${v.barcode ?? ''} ${v.combinationLabel}')
+      .join(' ');
+  return '${product.name} ${product.sku ?? ''} $varTokens'.toLowerCase();
+}
 
 /// A catalogue read back out of local storage, for one business.
 class CachedCatalog {
@@ -46,6 +54,12 @@ abstract class ProductCache {
   Future<CachedCatalog> read(String businessId, {int? locationId});
 
   Future<ProductModel?> findByScanCode(
+    String businessId,
+    String code, {
+    int? locationId,
+  });
+
+  Future<ProductScanMatch?> findScanMatchByCode(
     String businessId,
     String code, {
     int? locationId,
@@ -121,6 +135,7 @@ abstract class ProductCache {
     String stockStatus, {
     int? locationId,
     bool? trackStock,
+    int? variationId,
   });
 
   Future<void> upsertCategories(
@@ -166,15 +181,43 @@ class InMemoryProductCache implements ProductCache {
     String code, {
     int? locationId,
   }) async {
+    final m = await findScanMatchByCode(businessId, code, locationId: locationId);
+    return m?.product;
+  }
+
+  @override
+  Future<ProductScanMatch?> findScanMatchByCode(
+    String businessId,
+    String code, {
+    int? locationId,
+  }) async {
     final wanted = code.trim();
     if (wanted.isEmpty) return null;
 
     final products = (await read(businessId, locationId: locationId)).products;
     for (final product in products) {
-      if (_sameCode(product.sku, wanted)) return product;
+      for (final v in product.variations) {
+        if (_sameCode(v.sku, wanted)) {
+          return ProductScanMatch(product: product, matchedVariation: v);
+        }
+      }
     }
     for (final product in products) {
-      if (_sameCode(product.barcode, wanted)) return product;
+      for (final v in product.variations) {
+        if (_sameCode(v.barcode, wanted)) {
+          return ProductScanMatch(product: product, matchedVariation: v);
+        }
+      }
+    }
+    for (final product in products) {
+      if (_sameCode(product.sku, wanted)) {
+        return ProductScanMatch(product: product);
+      }
+    }
+    for (final product in products) {
+      if (_sameCode(product.barcode, wanted)) {
+        return ProductScanMatch(product: product);
+      }
     }
     return null;
   }
@@ -396,7 +439,13 @@ class InMemoryProductCache implements ProductCache {
       final name = p.name.toLowerCase();
       final sku = p.sku?.toLowerCase() ?? '';
       final barcode = p.barcode?.toLowerCase() ?? '';
-      if (name.contains(wanted) || sku.contains(wanted) || barcode.contains(wanted)) {
+      final varMatch = p.variations.any(
+        (v) =>
+            v.sku.toLowerCase().contains(wanted) ||
+            (v.barcode?.toLowerCase() ?? '').contains(wanted) ||
+            v.combinationLabel.toLowerCase().contains(wanted),
+      );
+      if (name.contains(wanted) || sku.contains(wanted) || barcode.contains(wanted) || varMatch) {
         results.add(p);
         if (results.length >= limit) break;
       }
@@ -412,17 +461,30 @@ class InMemoryProductCache implements ProductCache {
     String stockStatus, {
     int? locationId,
     bool? trackStock,
+    int? variationId,
   }) async {
     final key = _scopeKey(businessId, locationId);
     final current = await read(businessId, locationId: locationId);
     final list = List<ProductModel>.from(current.products);
     final idx = list.indexWhere((p) => p.id == productId);
     if (idx >= 0) {
-      list[idx] = list[idx].copyWith(
-        stock: stock,
-        stockStatus: stockStatus,
-        trackStock: trackStock ?? list[idx].trackStock,
-      );
+      if (variationId != null && variationId > 0) {
+        final vars = list[idx].variations.map((v) {
+          if (v.id != variationId) return v;
+          return v.copyWith(
+            stock: stock,
+            stockStatus: stockStatus,
+            trackStock: trackStock ?? v.trackStock,
+          );
+        }).toList(growable: false);
+        list[idx] = list[idx].copyWith(variations: vars);
+      } else {
+        list[idx] = list[idx].copyWith(
+          stock: stock,
+          stockStatus: stockStatus,
+          trackStock: trackStock ?? list[idx].trackStock,
+        );
+      }
       _byScope[key] = CachedCatalog(
         products: List<ProductModel>.unmodifiable(list),
         categories: current.categories,

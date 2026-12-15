@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
+import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import '../services/pos_service.dart';
@@ -54,6 +55,29 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
     final bizId = (user?.businessId.trim().isNotEmpty == true)
         ? user!.businessId.trim()
         : PosService.instance.terminal?.businessId.trim();
+
+    if (AppModeController.instance.isOfflineMode) {
+      final cachedTerm = await PosService.instance.loadStoredTerminal();
+      final locs = <LocationModel>[
+        ?storedLocation,
+      ];
+      final terms = <TerminalModel>[
+        if (cachedTerm != null && cachedTerm.isSub) cachedTerm,
+      ];
+      if (!mounted) return;
+      setState(() {
+        _user = user;
+        _locations = locs;
+        _selectedLocation = storedLocation;
+        _locationsSupported = locs.isNotEmpty;
+        _terminals = terms;
+        _isLoading = false;
+        _error = terms.isEmpty
+            ? 'No cached Sub terminal found for Offline Mode.'
+            : null;
+      });
+      return;
+    }
 
     final locResult = await LocationService.instance.fetchActiveLocations(
       businessId: bizId,

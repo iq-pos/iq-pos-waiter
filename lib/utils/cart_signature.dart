@@ -6,26 +6,33 @@ import '../models/models.dart';
 String cartSignature(
   ProductModel product,
   List<ProductModifierModel> modifiers,
-  double unitPrice,
-) {
+  double unitPrice, {
+  int? variationId,
+}) {
   final names = modifiers.map((m) => m.name).toList()..sort();
+  if (variationId != null && variationId > 0) {
+    return '${product.id}|V$variationId|${names.join(',')}|${unitPrice.toStringAsFixed(2)}';
+  }
   return '${product.id}|${names.join(',')}|${unitPrice.toStringAsFixed(2)}';
 }
 
-/// Extended cart signature supporting centralized Modifier Sets (including
-/// duplicate modifier quantities) and per-included-item Combo selections.
+/// Extended cart signature supporting Product Variations, centralized Modifier Sets
+/// (including duplicate modifier quantities), and per-included-item Combo selections.
 String cartSignatureV2({
   required ProductModel product,
   required double unitPrice,
+  int? variationId,
   List<ProductModifierModel> legacyModifiers = const [],
   List<SelectedModifierEntry> modifierEntries = const [],
   List<SelectedComboItemConfig> comboSelections = const [],
 }) {
   if (modifierEntries.isEmpty && comboSelections.isEmpty) {
-    return cartSignature(product, legacyModifiers, unitPrice);
+    return cartSignature(product, legacyModifiers, unitPrice, variationId: variationId);
   }
 
-  final parts = <String>[];
+  final parts = <String>[
+    if (variationId != null && variationId > 0) 'V$variationId',
+  ];
   if (comboSelections.isNotEmpty) {
     for (var i = 0; i < comboSelections.length; i++) {
       final ci = comboSelections[i];
@@ -55,11 +62,15 @@ String cartSignatureV2({
 /// Format canonical `product_name` multiline text matching backend & kitchen printers.
 String formatOrderItemDisplayName({
   required ProductModel product,
+  String? variationLabel,
   required List<SelectedModifierEntry> modifierEntries,
   required List<SelectedComboItemConfig> comboSelections,
   required String Function(double) formatPrice,
 }) {
-  final buf = StringBuffer(product.name);
+  final trimmedVar = variationLabel?.trim() ?? '';
+  final baseTitle =
+      trimmedVar.isNotEmpty ? '${product.name} ($trimmedVar)' : product.name;
+  final buf = StringBuffer(baseTitle);
   if (product.isCombo && (comboSelections.isNotEmpty || product.comboItems.isNotEmpty)) {
     if (comboSelections.isNotEmpty) {
       for (final ci in comboSelections) {
