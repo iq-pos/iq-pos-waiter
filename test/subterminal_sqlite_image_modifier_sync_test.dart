@@ -17,6 +17,7 @@ import 'package:pos_subterminal_app/models/models.dart';
 import 'package:pos_subterminal_app/screens/order_composer_screen.dart';
 import 'package:pos_subterminal_app/services/image_sync_service.dart';
 import 'package:pos_subterminal_app/services/pos_service.dart';
+import 'package:pos_subterminal_app/services/stock_service.dart';
 import 'package:pos_subterminal_app/state/product_catalog.dart';
 import 'package:pos_subterminal_app/widgets/product_image.dart';
 import 'package:pos_subterminal_app/widgets/refresh_products_button.dart';
@@ -315,10 +316,11 @@ void main() {
           'modifier_sets',
           'modifier_set_products',
           'modifier_set_modifiers',
+          'stocks',
         ]),
       );
       final versionRows = await rawDb.rawQuery('PRAGMA user_version');
-      expect(versionRows.first['user_version'], 11);
+      expect(versionRows.first['user_version'], 12);
       final rawProdRows = await rawDb.rawQuery(
         'SELECT label_printer_enabled, location_id FROM products WHERE business_id = ? AND id = ?',
         ['988', 101],
@@ -1004,6 +1006,23 @@ void main() {
           await PosService.instance.clearTerminal();
         },
       );
+
+      StockStore.instance.resetForTests();
+      StockService.instance.client = MockClient((request) async {
+        if (request.url.path.endsWith('/api/stocks/validate') &&
+            request.method == 'POST') {
+          return http.Response(
+            jsonEncode({'success': true, 'valid': true, 'insufficient_items': []}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 404);
+      });
+      addTearDown(() {
+        StockService.instance.client = http.Client();
+        StockStore.instance.resetForTests();
+      });
 
       late List<Map<String, dynamic>> sentItems;
 
