@@ -150,6 +150,29 @@ abstract class ProductCache {
     int? locationId,
   });
 
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  });
+
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  });
+
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  });
+
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  });
+
   Future<void> clear();
 }
 
@@ -157,6 +180,10 @@ abstract class ProductCache {
 /// handset whose database would not open.
 class InMemoryProductCache implements ProductCache {
   final Map<String, CachedCatalog> _byScope = {};
+  final Map<String, Map<String, int>> _stocksByScope = {};
+
+  static String _stockScopeKey(int productId, int? variationId) =>
+      '$productId:${(variationId != null && variationId > 0) ? variationId : 0}';
 
   static int _loc(int? locationId) =>
       (locationId != null && locationId > 0) ? locationId : 0;
@@ -234,9 +261,11 @@ class InMemoryProductCache implements ProductCache {
     if (locationId != null) {
       final keep = _scopeKey(businessId, locationId);
       _byScope.removeWhere((key, _) => key != keep);
+      _stocksByScope.removeWhere((key, _) => key != keep);
     } else {
       final prefix = '$businessId::';
       _byScope.removeWhere((key, _) => !key.startsWith(prefix));
+      _stocksByScope.removeWhere((key, _) => !key.startsWith(prefix));
     }
     return _byScope.length < before;
   }
@@ -251,13 +280,27 @@ class InMemoryProductCache implements ProductCache {
     List<ModifierModel> modifiers = const [],
     List<ModifierSetModel> modifierSets = const [],
   }) async {
-    _byScope[_scopeKey(businessId, locationId)] = CachedCatalog(
+    final key = _scopeKey(businessId, locationId);
+    _byScope[key] = CachedCatalog(
       products: List<ProductModel>.unmodifiable(products),
       categories: List<CategoryModel>.unmodifiable(categories),
       modifiers: List<ModifierModel>.unmodifiable(modifiers),
       modifierSets: List<ModifierSetModel>.unmodifiable(modifierSets),
       syncedAt: syncedAt,
     );
+    final seededStocks = <String, int>{};
+    for (final p in products) {
+      if (p.id <= 0) continue;
+      if (p.stock != null) {
+        seededStocks[_stockScopeKey(p.id, null)] = p.stock!;
+      }
+      for (final v in p.variations) {
+        if (v.id > 0 && v.stock != null) {
+          seededStocks[_stockScopeKey(p.id, v.id)] = v.stock!;
+        }
+      }
+    }
+    _stocksByScope[key] = seededStocks;
   }
 
   @override
@@ -539,5 +582,62 @@ class InMemoryProductCache implements ProductCache {
   }
 
   @override
-  Future<void> clear() async => _byScope.clear();
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  }) async {
+    final map = _stocksByScope[_scopeKey(businessId, locationId)];
+    if (map == null) return const {};
+    return Map<String, int>.from(map);
+  }
+
+  @override
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  }) async {
+    _stocksByScope[_scopeKey(businessId, locationId)] =
+        Map<String, int>.from(qtyByScopeKey);
+  }
+
+  @override
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  }) async {
+    final map = _stocksByScope.putIfAbsent(
+      _scopeKey(businessId, locationId),
+      () => <String, int>{},
+    );
+    for (final e in entries) {
+      if (e.productId <= 0) continue;
+      map[_stockScopeKey(e.productId, e.variationId)] = e.stock;
+    }
+  }
+
+  @override
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  }) async {
+    if (deltaByScopeKey.isEmpty) return;
+    final map = _stocksByScope.putIfAbsent(
+      _scopeKey(businessId, locationId),
+      () => <String, int>{},
+    );
+    for (final entry in deltaByScopeKey.entries) {
+      if (entry.value == 0) continue;
+      final cur = map[entry.key] ?? 0;
+      map[entry.key] = (cur - entry.value).clamp(0, 9999999);
+    }
+  }
+
+  @override
+  Future<void> clear() async {
+    _byScope.clear();
+    _stocksByScope.clear();
+  }
 }

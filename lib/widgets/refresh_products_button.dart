@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../services/app_mode_controller.dart';
+import '../services/stock_service.dart';
 import '../state/product_catalog.dart';
 
 // ══════════════════════════════════════════════════════
@@ -85,7 +88,11 @@ class _RefreshProductsButtonState extends State<RefreshProductsButton>
     setState(() => _busyLocally = true);
 
     final ok = await catalog.refresh(forceFull: true);
-    if (ok) await widget.alsoRefresh?.call();
+    if (ok) {
+      await StockStore.instance.loadFromSqlite();
+      unawaited(StockStore.instance.refreshFromServer());
+      await widget.alsoRefresh?.call();
+    }
 
     if (!mounted) return;
     setState(() => _busyLocally = false);

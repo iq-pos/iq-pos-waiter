@@ -36,7 +36,7 @@ class SqliteProductCache implements ProductCache {
   /// Upgraded from outdated schemas through v9 matching the Primary POS
   /// Frontend schema (with location_id partitioning, local_image_path, stock,
   /// label_printer_enabled, serving schedule, modifiers, and sets).
-  static const int _schemaVersion = 11;
+  static const int _schemaVersion = 12;
 
   static const int _batchSize = 500;
 
@@ -95,6 +95,9 @@ class SqliteProductCache implements ProductCache {
               }
               if (oldVersion < 11) {
                 await _migrateToV11(db);
+              }
+              if (oldVersion < 12) {
+                await _migrateToV12(db);
               }
               return;
             }
@@ -202,6 +205,24 @@ class SqliteProductCache implements ProductCache {
 
     await _createModifierTables(db);
     await _createVariationTables(db);
+    await _createStocksTable(db);
+  }
+
+  static Future<void> _createStocksTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS stocks (
+        business_id   TEXT    NOT NULL,
+        location_id   INTEGER NOT NULL DEFAULT 0,
+        product_id    INTEGER NOT NULL,
+        variation_id  INTEGER NOT NULL DEFAULT 0,
+        stock         INTEGER NOT NULL DEFAULT 0,
+        updated_at    TEXT,
+        PRIMARY KEY (business_id, location_id, product_id, variation_id)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_stocks_biz_loc ON stocks(business_id, location_id)',
+    );
   }
 
   static Future<void> _createVariationTables(DatabaseExecutor db) async {
@@ -503,7 +524,24 @@ class SqliteProductCache implements ProductCache {
     await _createVariationTables(db);
   }
 
+  static Future<void> _migrateToV12(Database db) async {
+    await _createStocksTable(db);
+    await db.execute('''
+      INSERT OR IGNORE INTO stocks (business_id, location_id, product_id, variation_id, stock)
+      SELECT business_id, location_id, id, 0, COALESCE(stock, 0)
+      FROM products
+      WHERE track_stock = 1 OR stock > 0
+    ''');
+    await db.execute('''
+      INSERT OR IGNORE INTO stocks (business_id, location_id, product_id, variation_id, stock)
+      SELECT business_id, location_id, product_id, id, COALESCE(stock, 0)
+      FROM product_variations
+      WHERE id > 0 AND (track_stock = 1 OR stock > 0)
+    ''');
+  }
+
   static Future<void> _dropSchema(Database db) async {
+    await db.execute('DROP TABLE IF EXISTS stocks');
     await db.execute('DROP TABLE IF EXISTS product_variations');
     await db.execute('DROP TABLE IF EXISTS product_variation_attributes');
     await db.execute('DROP TABLE IF EXISTS modifier_set_products');
@@ -859,6 +897,11 @@ class SqliteProductCache implements ProductCache {
           whereArgs: whereArgs,
         );
         await txn.delete(
+          'stocks',
+          where: whereClause,
+          whereArgs: whereArgs,
+        );
+        await txn.delete(
           'product_variations',
           where: whereClause,
           whereArgs: whereArgs,
@@ -1070,6 +1113,13 @@ class SqliteProductCache implements ProductCache {
           locId,
           products,
           deleteExistingForProducts: false,
+        );
+        await _seedStocksFromProducts(
+          txn,
+          businessId,
+          locId,
+          products,
+          replaceScope: true,
         );
 
         final categoryBatch = txn.batch();
@@ -1448,6 +1498,13 @@ class SqliteProductCache implements ProductCache {
           products,
           deleteExistingForProducts: true,
         );
+        await _seedStocksFromProducts(
+          txn,
+          businessId,
+          locId,
+          products,
+          replaceScope: false,
+        );
         if (syncedAt != null) {
           await _writeSyncedAt(txn, businessId, locId, syncedAt);
         }
@@ -1559,6 +1616,11 @@ class SqliteProductCache implements ProductCache {
       final placeholders = List.filled(ids.length, '?').join(',');
       await db.transaction((txn) async {
         await txn.delete(
+          'stocks',
+          where: 'business_id = ? AND location_id = ? AND product_id IN ($placeholders)',
+          whereArgs: [businessId, locId, ...ids],
+        );
+        await txn.delete(
           'product_variations',
           where: 'business_id = ? AND location_id = ? AND product_id IN ($placeholders)',
           whereArgs: [businessId, locId, ...ids],
@@ -1581,6 +1643,251 @@ class SqliteProductCache implements ProductCache {
       });
     } catch (error) {
       debugPrint('Product cache delete failed: $error');
+    }
+  }
+
+  static Future<void> _seedStocksFromProducts(
+    DatabaseExecutor txn,
+    String businessId,
+    int locId,
+    List<ProductModel> products, {
+    required bool replaceScope,
+  }) async {
+    if (replaceScope) {
+      await txn.delete(
+        'stocks',
+        where: 'business_id = ? AND location_id = ?',
+        whereArgs: [businessId, locId],
+      );
+    }
+    if (products.isEmpty) return;
+
+    final batch = txn.batch();
+    var hasRows = false;
+    final nowIso = DateTime.now().toIso8601String();
+    for (final p in products) {
+      if (p.id <= 0) continue;
+      if (p.stock != null) {
+        hasRows = true;
+        batch.insert(
+          'stocks',
+          {
+            'business_id': businessId,
+            'location_id': locId,
+            'product_id': p.id,
+            'variation_id': 0,
+            'stock': p.stock!,
+            'updated_at': nowIso,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      for (final v in p.variations) {
+        if (v.id > 0 && v.stock != null) {
+          hasRows = true;
+          batch.insert(
+            'stocks',
+            {
+              'business_id': businessId,
+              'location_id': locId,
+              'product_id': p.id,
+              'variation_id': v.id,
+              'stock': v.stock!,
+              'updated_at': nowIso,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+    }
+    if (hasRows) {
+      await batch.commit(noResult: true);
+    }
+  }
+
+  @override
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  }) async {
+    final locId = _effectiveLocationId(locationId);
+    await open();
+    final db = _db;
+    if (db == null) {
+      return _fallback.readStocks(businessId, locationId: locId);
+    }
+    try {
+      final rows = await db.query(
+        'stocks',
+        columns: ['product_id', 'variation_id', 'stock'],
+        where: 'business_id = ? AND location_id = ?',
+        whereArgs: [businessId, locId],
+      );
+      final map = <String, int>{};
+      for (final row in rows) {
+        final pid = (row['product_id'] as num?)?.toInt() ?? 0;
+        if (pid <= 0) continue;
+        final vid = (row['variation_id'] as num?)?.toInt() ?? 0;
+        final stock = (row['stock'] as num?)?.toInt() ?? 0;
+        map['$pid:$vid'] = stock;
+      }
+      return map;
+    } catch (error) {
+      debugPrint('Product cache readStocks failed: $error');
+      return const {};
+    }
+  }
+
+  @override
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  }) async {
+    final locId = _effectiveLocationId(locationId);
+    await _fallback.replaceStocks(businessId, qtyByScopeKey, locationId: locId);
+    await open();
+    final db = _db;
+    if (db == null) return;
+
+    try {
+      final nowIso = DateTime.now().toIso8601String();
+      await db.transaction((txn) async {
+        await txn.delete(
+          'stocks',
+          where: 'business_id = ? AND location_id = ?',
+          whereArgs: [businessId, locId],
+        );
+        if (qtyByScopeKey.isEmpty) return;
+        final batch = txn.batch();
+        var hasRows = false;
+        for (final entry in qtyByScopeKey.entries) {
+          final parts = entry.key.split(':');
+          if (parts.isEmpty) continue;
+          final pid = int.tryParse(parts[0]) ?? 0;
+          if (pid <= 0) continue;
+          final vid = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+          hasRows = true;
+          batch.insert(
+            'stocks',
+            {
+              'business_id': businessId,
+              'location_id': locId,
+              'product_id': pid,
+              'variation_id': vid > 0 ? vid : 0,
+              'stock': entry.value,
+              'updated_at': nowIso,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        if (hasRows) {
+          await batch.commit(noResult: true);
+        }
+      });
+    } catch (error) {
+      debugPrint('Product cache replaceStocks failed: $error');
+    }
+  }
+
+  @override
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  }) async {
+    final locId = _effectiveLocationId(locationId);
+    await _fallback.upsertStocks(businessId, entries, locationId: locId);
+    await open();
+    final db = _db;
+    if (db == null || entries.isEmpty) return;
+
+    try {
+      final nowIso = DateTime.now().toIso8601String();
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        var hasRows = false;
+        for (final e in entries) {
+          if (e.productId <= 0) continue;
+          hasRows = true;
+          final vid = (e.variationId != null && e.variationId! > 0) ? e.variationId! : 0;
+          batch.insert(
+            'stocks',
+            {
+              'business_id': businessId,
+              'location_id': locId,
+              'product_id': e.productId,
+              'variation_id': vid,
+              'stock': e.stock,
+              'updated_at': e.updatedAt ?? nowIso,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        if (hasRows) {
+          await batch.commit(noResult: true);
+        }
+      });
+    } catch (error) {
+      debugPrint('Product cache upsertStocks failed: $error');
+    }
+  }
+
+  @override
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  }) async {
+    if (deltaByScopeKey.isEmpty) return;
+    final locId = _effectiveLocationId(locationId);
+    await _fallback.adjustStocksDeltaOnly(
+      businessId: businessId,
+      deltaByScopeKey: deltaByScopeKey,
+      locationId: locId,
+    );
+    await open();
+    final db = _db;
+    if (db == null) return;
+
+    try {
+      final nowIso = DateTime.now().toIso8601String();
+      await db.transaction((txn) async {
+        for (final entry in deltaByScopeKey.entries) {
+          if (entry.value == 0) continue;
+          final parts = entry.key.split(':');
+          final pid = int.tryParse(parts[0]) ?? 0;
+          if (pid <= 0) continue;
+          final vid = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+          final cleanVid = vid > 0 ? vid : 0;
+
+          final rows = await txn.query(
+            'stocks',
+            columns: ['stock'],
+            where: 'business_id = ? AND location_id = ? AND product_id = ? AND variation_id = ?',
+            whereArgs: [businessId, locId, pid, cleanVid],
+            limit: 1,
+          );
+          final curStock = rows.isNotEmpty
+              ? ((rows.first['stock'] as num?)?.toInt() ?? 0)
+              : 0;
+          final nextStock = (curStock - entry.value) < 0 ? 0 : (curStock - entry.value);
+          await txn.insert(
+            'stocks',
+            {
+              'business_id': businessId,
+              'location_id': locId,
+              'product_id': pid,
+              'variation_id': cleanVid,
+              'stock': nextStock,
+              'updated_at': nowIso,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
+    } catch (error) {
+      debugPrint('Product cache adjustStocksDeltaOnly failed: $error');
     }
   }
 
@@ -1637,7 +1944,7 @@ class SqliteProductCache implements ProductCache {
               'stock': stock ?? 0,
               'stock_status': stockStatus,
               if (trackStock != null) 'track_stock': trackStock ? 1 : 0,
-              if (nextVarPayload != null) 'payload': nextVarPayload,
+              'payload': ?nextVarPayload,
             },
             where: 'business_id = ? AND location_id = ? AND id = ?',
             whereArgs: [businessId, locId, variationId],
@@ -1814,6 +2121,7 @@ class SqliteProductCache implements ProductCache {
 
     try {
       await db.transaction((txn) async {
+        await txn.delete('stocks');
         await txn.delete('product_variations');
         await txn.delete('product_variation_attributes');
         await txn.delete('modifier_set_products');

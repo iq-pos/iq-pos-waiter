@@ -12,6 +12,7 @@ import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 import 'settings_service.dart';
+import 'stock_service.dart';
 
 /// Everything the Mobile POS reads and writes, in one service.
 ///
@@ -1053,6 +1054,27 @@ class PosService {
       final saved = await OfflineOrderSqlite.instance.saveOfflineQuickSaleOrder(
         offlinePayload,
       );
+      if (resolvedBizId.isNotEmpty) {
+        final trackedDeltas = <String, int>{};
+        for (final item in items) {
+          final selVar = item.selectedVariation;
+          final tracked =
+              selVar != null ? selVar.trackStock : item.product.trackStock;
+          if (!tracked || item.quantity <= 0 || item.product.id <= 0) continue;
+          final k = StockService.scopeKey(
+            item.product.id,
+            variationId: selVar?.id,
+          );
+          trackedDeltas[k] = (trackedDeltas[k] ?? 0) + item.quantity;
+        }
+        if (trackedDeltas.isNotEmpty) {
+          await StockStore.instance.adjustOfflineStocksDelta(
+            resolvedBizId,
+            trackedDeltas,
+            locationId: resolvedLocId,
+          );
+        }
+      }
       return {
         'success': true,
         'offline': true,
@@ -1125,7 +1147,15 @@ class PosService {
           )
           .timeout(const Duration(seconds: 20));
 
-      return ApiErrorHelper.fromHttpResponse(response);
+      final body = ApiErrorHelper.fromHttpResponse(response);
+      if (body['success'] == true && body['updated_stocks'] != null) {
+        await StockStore.instance.applyServerUpdatedStocks(
+          body['updated_stocks'],
+          businessId: resolvedBizId,
+          locationId: resolvedLocId,
+        );
+      }
+      return body;
     } catch (e) {
       return ApiErrorHelper.fromException(e);
     }

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../models/models.dart';
+import '../services/stock_service.dart';
 
 /// Touch-friendly modal dialog for picking product variations (Size × Colour)
 /// on handheld Sub-Terminals.
@@ -136,7 +137,16 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
   @override
   Widget build(BuildContext context) {
     final matched = _matchedVariation;
-    final canAdd = matched != null && matched.isSellable;
+    final canAdd = matched != null &&
+        StockStore.instance.isProductSellable(widget.product, variation: matched);
+    final isMatchedOos = matched != null &&
+        StockStore.instance.isProductOutOfStock(widget.product, variation: matched);
+    final matchedStock = matched != null
+        ? StockStore.instance.effectiveAvailableStock(
+            widget.product,
+            variation: matched,
+          )
+        : null;
 
     return AlertDialog(
       backgroundColor: AppConstants.surface,
@@ -273,7 +283,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                       : const Color(0xFFF0FDF4),
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: matched == null || !matched.isSellable
+                    color: matched == null || !canAdd
                         ? const Color(0xFFFECACA)
                         : const Color(0xFFBBF7D0),
                   ),
@@ -301,10 +311,10 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                                   ),
                                 ),
                                 Text(
-                                  'SKU: ${matched.sku} • ${matched.isOutOfStock ? 'Out of Stock' : matched.trackStock ? '${matched.stock ?? 0} left' : 'Unlimited'}',
+                                  'SKU: ${matched.sku} • ${isMatchedOos ? 'Out of Stock' : matched.trackStock ? '${matchedStock ?? 0} left' : 'Unlimited'}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
-                                    color: matched.isOutOfStock
+                                    color: isMatchedOos
                                         ? AppConstants.red
                                         : AppConstants.textMedium,
                                   ),

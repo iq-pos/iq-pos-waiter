@@ -648,6 +648,72 @@ class ProductRepository {
     );
   }
 
+  /// Reads cached stock quantities strictly from the local SQLite `stocks` table.
+  Future<Map<String, int>> readStocks(
+    String businessId, {
+    int? locationId,
+  }) async {
+    final result = await _guard<Map<String, int>>(
+      () => cache.readStocks(
+        businessId,
+        locationId: _effectiveLocationId(locationId),
+      ),
+      'readStocks',
+    );
+    return result ?? const {};
+  }
+
+  /// Authoritatively replaces the local SQLite `stocks` rows for `(businessId, locationId)`.
+  Future<void> replaceStocks(
+    String businessId,
+    Map<String, int> qtyByScopeKey, {
+    int? locationId,
+  }) async {
+    await _guard(
+      () => cache.replaceStocks(
+        businessId,
+        qtyByScopeKey,
+        locationId: _effectiveLocationId(locationId),
+      ),
+      'replaceStocks',
+    );
+  }
+
+  /// Upserts `stocks` rows strictly in SQLite `stocks` table without touching
+  /// `products` or `product_variations`.
+  Future<void> upsertStocks(
+    String businessId,
+    List<({int productId, int? variationId, int stock, String? updatedAt})> entries, {
+    int? locationId,
+  }) async {
+    if (entries.isEmpty) return;
+    await _guard(
+      () => cache.upsertStocks(
+        businessId,
+        entries,
+        locationId: _effectiveLocationId(locationId),
+      ),
+      'upsertStocks',
+    );
+  }
+
+  /// Applies stock quantity deltas strictly to the local SQLite `stocks` table.
+  Future<void> adjustStocksDeltaOnly({
+    required String businessId,
+    required Map<String, int> deltaByScopeKey,
+    int? locationId,
+  }) async {
+    if (deltaByScopeKey.isEmpty) return;
+    await _guard(
+      () => cache.adjustStocksDeltaOnly(
+        businessId: businessId,
+        deltaByScopeKey: deltaByScopeKey,
+        locationId: _effectiveLocationId(locationId),
+      ),
+      'adjustStocksDeltaOnly',
+    );
+  }
+
   /// Pages the product list down in full.
   Future<_Download> _downloadProducts({
     DateTime? updatedSince,

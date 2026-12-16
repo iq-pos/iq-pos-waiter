@@ -3,7 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
+import '../services/app_mode_controller.dart';
 import '../services/settings_service.dart';
+import '../services/stock_service.dart';
 import '../state/menu_layout_preference.dart';
 import '../state/product_catalog.dart';
 import '../utils/kitchen_delta.dart';
@@ -105,6 +107,11 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
   /// [CartItem.kitchenKey]. Empty for a fresh table and for every quick sale.
   Map<String, int> _kitchenSent = {};
 
+  /// Tracked scope quantities (`'<productId>:<variationId ?? 0>'`) already
+  /// committed on [widget.existingOrder], used for incremental validation
+  /// and remaining table capacity checks.
+  Map<String, int> _committedScopeQty = {};
+
   final SettingsService _settings = SettingsService.instance;
   double _taxPercentage = SettingsService.instance.taxPercentageSync;
   TaxGroupModel? _activeTaxGroup =
@@ -125,6 +132,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalogChanged);
+    StockStore.instance.addListener(_onCatalogChanged);
     _layoutPref.addListener(_onLayoutChanged);
     _settings.syncRevision.addListener(_onSettingsChanged);
     _settings.productBasedTaxAllowedNotifier.addListener(_onProductTaxChanged);
@@ -136,12 +144,14 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     // Cache-first, and a no-op once the catalogue is loaded. Opening a second
     // table issues no product request at all.
     _catalog.ensureLoaded();
+    StockStore.instance.loadFromSqlite();
     _hydrateWhenReady();
   }
 
   @override
   void dispose() {
     _catalog.removeListener(_onCatalogChanged);
+    StockStore.instance.removeListener(_onCatalogChanged);
     _layoutPref.removeListener(_onLayoutChanged);
     _settings.syncRevision.removeListener(_onSettingsChanged);
     _settings.productBasedTaxAllowedNotifier
@@ -403,6 +413,14 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         _cart.add(candidate);
       }
     }
+
+    final committed = <String, int>{};
+    for (final ci in _cart) {
+      final vid = ci.selectedVariation?.id;
+      final k = StockService.scopeKey(ci.product.id, variationId: vid);
+      committed[k] = (committed[k] ?? 0) + ci.quantity;
+    }
+    _committedScopeQty = committed;
   }
 
   /// Rebuilds a line's chosen extras from the name the order stored.
@@ -513,7 +531,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     ProductModel product, {
     ProductVariationModel? preselectedVariation,
   }) async {
-    if (!product.isSellable) return;
+    if (!StockStore.instance.isProductSellable(product)) return;
 
     ProductVariationModel? chosenVariation = preselectedVariation;
     if (chosenVariation == null && product.hasVariationOptions) {
@@ -526,7 +544,10 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     }
 
     if (chosenVariation != null) {
-      if (!chosenVariation.isSellable) {
+      if (!StockStore.instance.isProductSellable(
+        product,
+        variation: chosenVariation,
+      )) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -537,30 +558,47 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         );
         return;
       }
-      if (chosenVariation.trackStock &&
-          _variationQuantityOf(product.id, chosenVariation.id) >=
-              chosenVariation.availableQuantity) {
+      if (chosenVariation.trackStock) {
+        final key = StockService.scopeKey(
+          product.id,
+          variationId: chosenVariation.id,
+        );
+        final committed = _committedScopeQty[key] ?? 0;
+        final remaining = StockStore.instance.effectiveAvailableStock(
+              product,
+              variation: chosenVariation,
+            ) ??
+            0;
+        final maxAllowed = committed + remaining;
+        if (_variationQuantityOf(product.id, chosenVariation.id) >= maxAllowed) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Only $remaining available in stock for ${product.name} (${chosenVariation.displayLabel})',
+              ),
+              backgroundColor: AppConstants.red,
+            ),
+          );
+          return;
+        }
+      }
+    } else if (product.trackStock) {
+      final key = StockService.scopeKey(product.id);
+      final committed = _committedScopeQty[key] ?? 0;
+      final remaining =
+          StockStore.instance.effectiveAvailableStock(product) ?? 0;
+      final maxAllowed = committed + remaining;
+      if (_quantityOf(product) >= maxAllowed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Only ${chosenVariation.availableQuantity} available in stock for ${product.name} (${chosenVariation.displayLabel})',
+              'Only $remaining available in stock for ${product.name}',
             ),
             backgroundColor: AppConstants.red,
           ),
         );
         return;
       }
-    } else if (product.trackStock &&
-        _quantityOf(product) >= product.availableQuantity) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Only ${product.availableQuantity} available in stock for ${product.name}',
-          ),
-          backgroundColor: AppConstants.red,
-        ),
-      );
-      return;
     }
 
     if (product.isCombo && product.comboItems.isNotEmpty) {
@@ -612,33 +650,54 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     List<SelectedModifierEntry>? modifierEntries,
     List<SelectedComboItemConfig>? comboSelections,
   }) {
-    if (!product.isSellable) return;
+    if (!StockStore.instance.isProductSellable(product)) return;
     if (selectedVariation != null) {
-      if (!selectedVariation.isSellable) return;
-      if (selectedVariation.trackStock &&
-          _variationQuantityOf(product.id, selectedVariation.id) >=
-              selectedVariation.availableQuantity) {
+      if (!StockStore.instance.isProductSellable(
+        product,
+        variation: selectedVariation,
+      )) {
+        return;
+      }
+      if (selectedVariation.trackStock) {
+        final key = StockService.scopeKey(
+          product.id,
+          variationId: selectedVariation.id,
+        );
+        final committed = _committedScopeQty[key] ?? 0;
+        final remaining = StockStore.instance.effectiveAvailableStock(
+              product,
+              variation: selectedVariation,
+            ) ??
+            0;
+        if (_variationQuantityOf(product.id, selectedVariation.id) >=
+            committed + remaining) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Only $remaining available in stock for ${product.name} (${selectedVariation.displayLabel})',
+              ),
+              backgroundColor: AppConstants.red,
+            ),
+          );
+          return;
+        }
+      }
+    } else if (product.trackStock) {
+      final key = StockService.scopeKey(product.id);
+      final committed = _committedScopeQty[key] ?? 0;
+      final remaining =
+          StockStore.instance.effectiveAvailableStock(product) ?? 0;
+      if (_quantityOf(product) >= committed + remaining) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Only ${selectedVariation.availableQuantity} available in stock for ${product.name} (${selectedVariation.displayLabel})',
+              'Only $remaining available in stock for ${product.name}',
             ),
             backgroundColor: AppConstants.red,
           ),
         );
         return;
       }
-    } else if (product.trackStock &&
-        _quantityOf(product) >= product.availableQuantity) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Only ${product.availableQuantity} available in stock for ${product.name}',
-          ),
-          backgroundColor: AppConstants.red,
-        ),
-      );
-      return;
     }
 
     setState(() {
@@ -952,7 +1011,14 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     final nextCart = <CartItem>[];
     for (final item in _cart) {
       final fresh = byId[item.product.id];
-      if (fresh == null || !fresh.isActive || fresh.isOutOfStock) {
+      final key = StockService.scopeKey(
+        item.product.id,
+        variationId: item.selectedVariation?.id,
+      );
+      final committed = _committedScopeQty[key] ?? 0;
+      if (fresh == null ||
+          !fresh.isActive ||
+          (committed <= 0 && StockStore.instance.isProductOutOfStock(fresh))) {
         changed = true;
         continue;
       }
@@ -960,19 +1026,37 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
           ? fresh.findVariationById(item.selectedVariation!.id)
           : null;
       final nextVar = freshVar ?? item.selectedVariation;
-      if (nextVar != null && (!nextVar.isActive || nextVar.isOutOfStock)) {
+      if (nextVar != null &&
+          (!nextVar.isActive ||
+              (committed <= 0 &&
+                  StockStore.instance.isProductOutOfStock(
+                    fresh,
+                    variation: nextVar,
+                  )))) {
         changed = true;
         continue;
       }
       var nextQty = item.quantity;
       if (nextVar != null) {
-        if (nextVar.trackStock && nextQty > nextVar.availableQuantity) {
-          nextQty = nextVar.availableQuantity;
+        if (nextVar.trackStock) {
+          final maxAllowed = committed +
+              (StockStore.instance.effectiveAvailableStock(
+                    fresh,
+                    variation: nextVar,
+                  ) ??
+                  0);
+          if (nextQty > maxAllowed) {
+            nextQty = maxAllowed;
+            changed = true;
+          }
+        }
+      } else if (fresh.trackStock) {
+        final maxAllowed = committed +
+            (StockStore.instance.effectiveAvailableStock(fresh) ?? 0);
+        if (nextQty > maxAllowed) {
+          nextQty = maxAllowed;
           changed = true;
         }
-      } else if (fresh.trackStock && nextQty > fresh.availableQuantity) {
-        nextQty = fresh.availableQuantity;
-        changed = true;
       }
       if (nextQty <= 0) {
         changed = true;
@@ -1052,6 +1136,66 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
       if (_cart.isEmpty) return;
     }
 
+    // Pre-order stock validation for Track-Stock-enabled additions ONLY.
+    // Skips calling /api/stocks/validate when all cart items have Track Stock disabled.
+    final trackedPayload = StockService.buildTrackedValidationPayload(
+      _cart,
+      existingSentByScopeKey: _committedScopeQty,
+    );
+    if (trackedPayload.isNotEmpty) {
+      if (AppModeController.instance.isOfflineMode) {
+        await StockStore.instance.ensureLoaded();
+        final insufficient = <InsufficientStockItem>[];
+        for (final entry in trackedPayload) {
+          final pid = AppConstants.parseInt(entry['product_id']);
+          final vid = entry['variation_id'] != null
+              ? AppConstants.parseInt(entry['variation_id'])
+              : null;
+          final req = AppConstants.parseInt(entry['stock']);
+          final hasRec = StockStore.instance.hasStockRecord(pid, variationId: vid);
+          final avail = StockStore.instance.stockFor(pid, variationId: vid) ?? 0;
+          if (!hasRec || avail < req) {
+            insufficient.add(
+              InsufficientStockItem(
+                productId: pid,
+                variationId: vid,
+                productName: _catalog.productById(pid)?.name ?? 'Product #$pid',
+                requestedStock: req,
+                availableStock: hasRec ? avail : 0,
+                reason: hasRec ? 'INSUFFICIENT_STOCK' : 'MISSING_STOCK_RECORD',
+              ),
+            );
+          }
+        }
+        if (insufficient.isNotEmpty) {
+          if (!mounted) return;
+          await _showOutOfStockDialog(
+            'Some items do not have sufficient offline stock.',
+            insufficient,
+          );
+          return;
+        }
+      } else {
+        setState(() => _isSubmitting = true);
+        final excludeId = widget.existingOrder?['id'] != null
+            ? AppConstants.parseInt(widget.existingOrder!['id'])
+            : null;
+        final validation = await StockService.instance.validateTrackedItems(
+          items: trackedPayload,
+          excludeOrderId: (excludeId != null && excludeId > 0) ? excludeId : null,
+        );
+        if (!mounted) return;
+        if (!validation.valid) {
+          setState(() => _isSubmitting = false);
+          await _showOutOfStockDialog(
+            validation.message ?? 'Insufficient stock for one or more items.',
+            validation.insufficientItems,
+          );
+          return;
+        }
+      }
+    }
+
     setState(() => _isSubmitting = true);
 
     final customer =
@@ -1122,6 +1266,16 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
           ],
         ),
       );
+    } else if (StockService.isOutOfStockErrorResult(result)) {
+      final rawIns = result['insufficient_items'] as List? ?? const [];
+      final ins = rawIns
+          .whereType<Map>()
+          .map((e) => InsufficientStockItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList(growable: false);
+      await _showOutOfStockDialog(
+        StockService.buildOutOfStockErrorMessage(result),
+        ins,
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1132,6 +1286,63 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _showOutOfStockDialog(
+    String message,
+    List<InsufficientStockItem> items,
+  ) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.inventory_2_outlined, color: AppConstants.red),
+            const SizedBox(width: 10),
+            Text(
+              'Insufficient Stock',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message, style: GoogleFonts.inter(fontSize: 13.5)),
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                for (final it in items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '• ${it.displayName}: Available ${it.availableStock}, Requested ${it.requestedStock}',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppConstants.red,
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppConstants.green,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Build ─────────────────────────────────────────
@@ -1429,7 +1640,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         hasModifierSets || (product.isModifier && product.modifiers.isNotEmpty);
 
     return OutOfStockOverlay(
-      isOutOfStock: product.isOutOfStock,
+      isOutOfStock: StockStore.instance.isProductOutOfStock(product),
       compact: true,
       child: Container(
         decoration: BoxDecoration(
@@ -1570,7 +1781,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         hasModifierSets || (product.isModifier && product.modifiers.isNotEmpty);
 
     return OutOfStockOverlay(
-      isOutOfStock: product.isOutOfStock,
+      isOutOfStock: StockStore.instance.isProductOutOfStock(product),
       compact: true,
       child: InkWell(
         onTap: () => _onProductTapped(product),
@@ -2242,30 +2453,46 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
           _qtyButton(Icons.add_rounded, () {
             final selVar = item.selectedVariation;
             if (selVar != null) {
-              if (selVar.trackStock &&
-                  _variationQuantityOf(item.product.id, selVar.id) >=
-                      selVar.availableQuantity) {
+              if (selVar.trackStock) {
+                final key = StockService.scopeKey(
+                  item.product.id,
+                  variationId: selVar.id,
+                );
+                final committed = _committedScopeQty[key] ?? 0;
+                final remaining = StockStore.instance.effectiveAvailableStock(
+                      item.product,
+                      variation: selVar,
+                    ) ??
+                    0;
+                if (_variationQuantityOf(item.product.id, selVar.id) >=
+                    committed + remaining) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Only $remaining available in stock for ${item.product.name} (${selVar.displayLabel})',
+                      ),
+                      backgroundColor: AppConstants.red,
+                    ),
+                  );
+                  return;
+                }
+              }
+            } else if (item.product.trackStock) {
+              final key = StockService.scopeKey(item.product.id);
+              final committed = _committedScopeQty[key] ?? 0;
+              final remaining =
+                  StockStore.instance.effectiveAvailableStock(item.product) ?? 0;
+              if (_quantityOf(item.product) >= committed + remaining) {
                 ScaffoldMessenger.of(sheetContext).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Only ${selVar.availableQuantity} available in stock for ${item.product.name} (${selVar.displayLabel})',
+                      'Only $remaining available in stock for ${item.product.name}',
                     ),
                     backgroundColor: AppConstants.red,
                   ),
                 );
                 return;
               }
-            } else if (item.product.trackStock &&
-                _quantityOf(item.product) >= item.product.availableQuantity) {
-              ScaffoldMessenger.of(sheetContext).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Only ${item.product.availableQuantity} available in stock for ${item.product.name}',
-                  ),
-                  backgroundColor: AppConstants.red,
-                ),
-              );
-              return;
             }
             update(() => item.quantity++);
           }),
