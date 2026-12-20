@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'constants/app_constants.dart';
-import 'data/offline_order_sqlite.dart';
 import 'models/models.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/terminal_selection_screen.dart';
-import 'services/app_mode_controller.dart';
 import 'services/auth_service.dart';
 import 'services/location_service.dart';
 import 'services/pos_service.dart';
@@ -20,13 +18,12 @@ import 'state/product_catalog.dart';
 
 /// Resolves the initial route on app launch and validates any restored
 /// `(business_id, location_id, terminal_id)` context against authorized
-/// locations and active sub terminals while preserving offline resilience.
+/// locations and active sub terminals in Online Mode.
 @visibleForTesting
 Future<String> resolveInitialRoute({
   bool triggerBackgroundSync = true,
 }) async {
   await MenuLayoutPreference.instance.ensureLoaded();
-  await AppModeController.instance.init();
   final isLoggedIn = await AuthService.instance.isLoggedIn();
   if (!isLoggedIn) return '/login';
 
@@ -40,16 +37,6 @@ Future<String> resolveInitialRoute({
   final bizId = user?.businessId.trim().isNotEmpty == true
       ? user!.businessId.trim()
       : terminal.businessId.trim();
-
-  await OfflineOrderSqlite.instance.refreshQueueCounts(
-    businessId: bizId.isNotEmpty ? bizId : null,
-  );
-
-  if (AppModeController.instance.isOfflineMode) {
-    await SettingsService.instance.ensureLoaded();
-    unawaited(ProductCatalog.instance.ensureLoaded());
-    return '/home';
-  }
 
   var resolvedLocationId = storedLocation?.id ?? terminal.locationId;
   final locResult = await LocationService.instance.fetchActiveLocations(

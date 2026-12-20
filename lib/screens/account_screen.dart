@@ -3,16 +3,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
-import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import '../services/pos_service.dart';
 import '../services/session.dart';
 import '../services/settings_service.dart';
 import '../state/menu_layout_preference.dart';
-import '../widgets/offline_mode_switch.dart';
 import '../widgets/refresh_products_button.dart';
-import 'offline_sales_history_screen.dart';
 
 /// Who is signed in, which terminal this is, and the way out.
 ///
@@ -104,21 +101,6 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _syncSettingsNow() async {
-    if (AppModeController.instance.isOfflineMode) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Offline Mode is active. Switch to Online Mode to sync settings.',
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5),
-          ),
-          backgroundColor: AppConstants.amber,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
     if (_isSyncingSettings) return;
     setState(() {
       _isSyncingSettings = true;
@@ -244,7 +226,6 @@ class _AccountScreenState extends State<AccountScreen> {
             style:
                 GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
         actions: const [
-          OfflineModeSwitchButton(),
           RefreshProductsButton(),
         ],
       ),
@@ -261,95 +242,9 @@ class _AccountScreenState extends State<AccountScreen> {
           const SizedBox(height: 14),
           if (terminal != null) _buildTerminalCard(terminal),
           const SizedBox(height: 14),
-          _buildOfflineModeCard(),
-          const SizedBox(height: 14),
           _buildLogoutButton(),
         ],
       ),
-    );
-  }
-
-  Widget _buildOfflineModeCard() {
-    return ValueListenableBuilder<PosConnectionMode>(
-      valueListenable: AppModeController.instance.modeNotifier,
-      builder: (context, mode, _) {
-        final isOffline = mode == PosConnectionMode.offline;
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppConstants.surface,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-              color: isOffline
-                  ? AppConstants.amber.withValues(alpha: 0.45)
-                  : const Color(0xFFE5E7EB),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    isOffline
-                        ? Icons.cloud_off_rounded
-                        : Icons.cloud_done_rounded,
-                    color: isOffline ? AppConstants.amber : AppConstants.green,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      isOffline ? 'POS Mode: Offline (Quick Sale)' : 'POS Mode: Online',
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppConstants.textDark,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => showSubTerminalSwitchPosModeDialog(context),
-                    child: const Text('Change Mode'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              ValueListenableBuilder<int>(
-                valueListenable: AppModeController.instance.pendingQueueCount,
-                builder: (_, pending, _) {
-                  final failed = AppModeController.instance.failedQueueCount.value;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'Pending: $pending • Failed: $failed',
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          color: AppConstants.textMedium,
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const OfflineSalesHistoryScreen(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.history_rounded, size: 16),
-                        label: const Text('Offline Sales History'),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 

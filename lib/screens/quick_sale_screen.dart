@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../services/pos_service.dart';
-import '../widgets/offline_mode_switch.dart';
 import '../widgets/refresh_products_button.dart';
 import 'order_composer_screen.dart';
 
@@ -65,7 +64,6 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         // composer opens onto, and a waiter told about a new special should not
         // have to start an order to be able to pull it down.
         actions: const [
-          OfflineModeSwitchButton(),
           RefreshProductsButton(),
         ],
       ),

@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../data/product_cache.dart';
 import '../data/product_repository.dart';
 import '../models/models.dart';
-import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/image_sync_service.dart';
 import '../services/location_service.dart';
@@ -275,19 +274,6 @@ class ProductCatalog extends ChangeNotifier {
         return;
       }
 
-      if (AppModeController.instance.isOfflineMode) {
-        _publish(
-          products: const <ProductModel>[],
-          categories: const <CategoryModel>[],
-          modifiers: const <ModifierModel>[],
-          modifierSets: const <ModifierSetModel>[],
-          syncedAt: null,
-        );
-        _status = ProductCatalogStatus.ready;
-        notifyListeners();
-        return;
-      }
-
       // Empty local store — initial full synchronization.
       await _sync(forceFull: true);
     } finally {
@@ -320,11 +306,6 @@ class ProductCatalog extends ChangeNotifier {
   /// - Otherwise uses incremental delta sync when a cached catalogue and active
   ///   terminal exist, falling back to full sync on first run.
   Future<bool> refresh({bool forceFull = false}) async {
-    if (AppModeController.instance.isOfflineMode) {
-      _lastError = 'Product synchronization is unavailable in Offline Mode.';
-      notifyListeners();
-      return false;
-    }
     if (_isRefreshing) return false;
     return _sync(forceFull: forceFull);
   }
@@ -332,11 +313,6 @@ class ProductCatalog extends ChangeNotifier {
   /// Executes incremental delta synchronization (`/api/products/sync-delta`
   /// plus modifier/image deltas), or full sync if no local catalog exists yet.
   Future<bool> syncPendingUpdates() async {
-    if (AppModeController.instance.isOfflineMode) {
-      _lastError = 'Product synchronization is unavailable in Offline Mode.';
-      notifyListeners();
-      return false;
-    }
     if (_isRefreshing) return false;
 
     _isRefreshing = true;
@@ -396,11 +372,6 @@ class ProductCatalog extends ChangeNotifier {
     List<int>? productIds, {
     bool syncModifiersToo = false,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      _lastError = 'Product synchronization is unavailable in Offline Mode.';
-      notifyListeners();
-      return false;
-    }
     if (_isRefreshing) return false;
 
     final ids = (productIds ?? const <int>[])
@@ -547,12 +518,6 @@ class ProductCatalog extends ChangeNotifier {
   }
 
   Future<bool> _sync({bool forceFull = false}) async {
-    if (AppModeController.instance.isOfflineMode) {
-      _lastError = 'Product synchronization is unavailable in Offline Mode.';
-      _status = ProductCatalogStatus.ready;
-      notifyListeners();
-      return false;
-    }
     _isRefreshing = true;
     _lastError = null;
     notifyListeners();

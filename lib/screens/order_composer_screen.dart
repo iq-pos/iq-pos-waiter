@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
-import '../services/app_mode_controller.dart';
 import '../services/settings_service.dart';
 import '../services/stock_service.dart';
 import '../state/menu_layout_preference.dart';
@@ -1143,56 +1142,22 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
       existingSentByScopeKey: _committedScopeQty,
     );
     if (trackedPayload.isNotEmpty) {
-      if (AppModeController.instance.isOfflineMode) {
-        await StockStore.instance.ensureLoaded();
-        final insufficient = <InsufficientStockItem>[];
-        for (final entry in trackedPayload) {
-          final pid = AppConstants.parseInt(entry['product_id']);
-          final vid = entry['variation_id'] != null
-              ? AppConstants.parseInt(entry['variation_id'])
-              : null;
-          final req = AppConstants.parseInt(entry['stock']);
-          final hasRec = StockStore.instance.hasStockRecord(pid, variationId: vid);
-          final avail = StockStore.instance.stockFor(pid, variationId: vid) ?? 0;
-          if (!hasRec || avail < req) {
-            insufficient.add(
-              InsufficientStockItem(
-                productId: pid,
-                variationId: vid,
-                productName: _catalog.productById(pid)?.name ?? 'Product #$pid',
-                requestedStock: req,
-                availableStock: hasRec ? avail : 0,
-                reason: hasRec ? 'INSUFFICIENT_STOCK' : 'MISSING_STOCK_RECORD',
-              ),
-            );
-          }
-        }
-        if (insufficient.isNotEmpty) {
-          if (!mounted) return;
-          await _showOutOfStockDialog(
-            'Some items do not have sufficient offline stock.',
-            insufficient,
-          );
-          return;
-        }
-      } else {
-        setState(() => _isSubmitting = true);
-        final excludeId = widget.existingOrder?['id'] != null
-            ? AppConstants.parseInt(widget.existingOrder!['id'])
-            : null;
-        final validation = await StockService.instance.validateTrackedItems(
-          items: trackedPayload,
-          excludeOrderId: (excludeId != null && excludeId > 0) ? excludeId : null,
+      setState(() => _isSubmitting = true);
+      final excludeId = widget.existingOrder?['id'] != null
+          ? AppConstants.parseInt(widget.existingOrder!['id'])
+          : null;
+      final validation = await StockService.instance.validateTrackedItems(
+        items: trackedPayload,
+        excludeOrderId: (excludeId != null && excludeId > 0) ? excludeId : null,
+      );
+      if (!mounted) return;
+      if (!validation.valid) {
+        setState(() => _isSubmitting = false);
+        await _showOutOfStockDialog(
+          validation.message ?? 'Insufficient stock for one or more items.',
+          validation.insufficientItems,
         );
-        if (!mounted) return;
-        if (!validation.valid) {
-          setState(() => _isSubmitting = false);
-          await _showOutOfStockDialog(
-            validation.message ?? 'Insufficient stock for one or more items.',
-            validation.insufficientItems,
-          );
-          return;
-        }
+        return;
       }
     }
 

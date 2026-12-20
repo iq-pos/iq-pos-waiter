@@ -1,17 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../models/models.dart';
-import '../services/app_mode_controller.dart';
 import '../services/pos_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
-import '../widgets/offline_mode_switch.dart';
 import 'order_composer_screen.dart';
 
-/// Dine-In floor & table grid backed by SQLite ([FloorPlanState]) and refreshed
-/// on launch via `/api/floors/statuses` or on demand via `/api/floors` + `/api/tables`.
+/// Dine-In floor & table grid backed by SQLite ([FloorPlanState]) and
+/// silently refreshed via the existing `/api/floors/statuses` API on open,
+/// app resume, and floor switch (or full `/api/floors` + `/api/tables` via Refresh).
 class DiningScreen extends StatefulWidget {
   const DiningScreen({super.key});
 
@@ -19,7 +20,8 @@ class DiningScreen extends StatefulWidget {
   State<DiningScreen> createState() => _DiningScreenState();
 }
 
-class _DiningScreenState extends State<DiningScreen> {
+class _DiningScreenState extends State<DiningScreen>
+    with WidgetsBindingObserver {
   final FloorPlanState _floorPlan = FloorPlanState.instance;
   int? _selectedFloorId;
   bool _openingTable = false;
@@ -27,23 +29,64 @@ class _DiningScreenState extends State<DiningScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _syncSelectedFloor();
     _floorPlan.addListener(_onFloorPlanChanged);
-    _floorPlan.ensureLoaded();
+    unawaited(_initFloorPlan());
+  }
+
+  Future<void> _initFloorPlan() async {
+    await _floorPlan.ensureLoaded();
+    if (!mounted) return;
+    _syncSelectedFloor();
+    // Immediately refresh floor & table statuses in the background without
+    // showing a loading spinner or rebuilding the entire screen.
+    unawaited(
+      _floorPlan.refreshStatusesInBackground(
+        skipIfRecentlySynced: _floorPlan.hasTriggeredLaunchStatusSync,
+      ),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_floorPlan.refreshStatusesInBackground());
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _floorPlan.removeListener(_onFloorPlanChanged);
     super.dispose();
   }
 
+  void _syncSelectedFloor() {
+    final floors = _floorPlan.floors;
+    if (floors.isEmpty) {
+      _selectedFloorId = null;
+      return;
+    }
+    if (_selectedFloorId == null ||
+        !floors.any((f) => f.id == _selectedFloorId)) {
+      _selectedFloorId = floors.first.id;
+    }
+  }
+
   void _onFloorPlanChanged() {
     if (!mounted) return;
-    if (_selectedFloorId != null &&
-        !_floorPlan.floors.any((f) => f.id == _selectedFloorId)) {
-      _selectedFloorId = null;
-    }
+    _syncSelectedFloor();
     setState(() {});
+  }
+
+  void _selectFloor(int floorId) {
+    if (_selectedFloorId != floorId) {
+      setState(() => _selectedFloorId = floorId);
+    }
+    // Always call the existing Floor/Table Status API in the background when
+    // switching floors so statuses update instantly without reloading the screen.
+    unawaited(_floorPlan.refreshStatusesInBackground());
   }
 
   Future<void> _refreshTables() async {
@@ -68,58 +111,16 @@ class _DiningScreenState extends State<DiningScreen> {
   }
 
   List<TableModel> get _visibleTables {
-    if (_selectedFloorId == null) return _floorPlan.tables;
-    return _floorPlan.tablesForFloor(_selectedFloorId!);
+    final floors = _floorPlan.floors;
+    if (floors.isEmpty) return const [];
+    final effectiveFloorId =
+        (_selectedFloorId != null && floors.any((f) => f.id == _selectedFloorId))
+            ? _selectedFloorId!
+            : floors.first.id;
+    return _floorPlan.tablesForFloor(effectiveFloorId);
   }
 
   Future<void> _openTable(TableModel table) async {
-    if (AppModeController.instance.isOfflineMode) {
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              const Icon(Icons.table_restaurant_outlined, color: AppConstants.amber),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Dine-In Not Available',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 17),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'Primary POS Offline Mode does not support Dine-In ordering from Sub-Terminals.\n\nPlease switch to Online Mode to use Dine-In functionality.',
-            style: GoogleFonts.inter(
-              fontSize: 13.5,
-              color: AppConstants.textMedium,
-              height: 1.45,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                showSubTerminalSwitchPosModeDialog(context);
-              },
-              child: const Text('Switch Mode'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppConstants.green,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
     if (_openingTable) return;
     setState(() => _openingTable = true);
 
@@ -218,7 +219,6 @@ class _DiningScreenState extends State<DiningScreen> {
           ),
         ),
         actions: [
-          const OfflineModeSwitchButton(),
           _TableRefreshCard(onRefresh: _refreshTables),
         ],
       ),
@@ -296,23 +296,24 @@ class _DiningScreenState extends State<DiningScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         children: [
-          _floorChip(label: 'All', floorId: null),
-          for (final floor in floors)
+          for (var i = 0; i < floors.length; i++)
             Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: _floorChip(label: floor.name, floorId: floor.id),
+              padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+              child: _floorChip(label: floors[i].name, floorId: floors[i].id),
             ),
         ],
       ),
     );
   }
 
-  Widget _floorChip({required String label, required int? floorId}) {
-    final selected = _selectedFloorId == floorId;
+  Widget _floorChip({required String label, required int floorId}) {
+    final effectiveSelectedId = _selectedFloorId ??
+        (_floorPlan.floors.isNotEmpty ? _floorPlan.floors.first.id : null);
+    final selected = effectiveSelectedId == floorId;
     return ChoiceChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => setState(() => _selectedFloorId = floorId),
+      onSelected: (_) => _selectFloor(floorId),
       selectedColor: AppConstants.greenLight,
       backgroundColor: AppConstants.background,
       labelStyle: GoogleFonts.inter(

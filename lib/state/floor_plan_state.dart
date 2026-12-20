@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import '../data/floor_table_cache.dart';
 import '../data/floor_table_repository.dart';
 import '../models/floor_table_model.dart';
-import '../services/app_mode_controller.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import '../services/pos_service.dart';
@@ -58,6 +57,8 @@ class FloorPlanState extends ChangeNotifier {
   bool _isRefreshing = false;
   bool _hasTriggeredLaunchStatusSync = false;
   Future<bool>? _launchStatusSyncFuture;
+  Future<bool>? _inFlightStatusSync;
+  DateTime? _lastStatusSyncAt;
   String? _lastError;
   bool _lastErrorOffline = false;
   DateTime? _lastSyncedAt;
@@ -70,6 +71,7 @@ class FloorPlanState extends ChangeNotifier {
       _status == FloorPlanStatus.loading && _floors.isEmpty;
   bool get isRefreshing => _isRefreshing;
   bool get hasTriggeredLaunchStatusSync => _hasTriggeredLaunchStatusSync;
+  DateTime? get lastStatusSyncAt => _lastStatusSyncAt;
   bool get isReady => _status == FloorPlanStatus.ready;
   String? get lastError => _lastError;
   bool get lastErrorOffline => _lastErrorOffline;
@@ -108,17 +110,6 @@ class FloorPlanState extends ChangeNotifier {
     if (cached.isNotEmpty) {
       _apply(cached);
       _status = FloorPlanStatus.ready;
-      notifyListeners();
-      return;
-    }
-
-    if (AppModeController.instance.isOfflineMode) {
-      _floors = const [];
-      _tables = const [];
-      _rebuildIndexes();
-      _status = FloorPlanStatus.ready;
-      _lastError = null;
-      _lastErrorOffline = false;
       notifyListeners();
       return;
     }
@@ -200,7 +191,6 @@ class FloorPlanState extends ChangeNotifier {
 
   /// Forces a full refresh of floors & tables from API into SQLite.
   Future<bool> refresh() async {
-    if (AppModeController.instance.isOfflineMode) return false;
     if (_isRefreshing) return false;
 
     _isRefreshing = true;
@@ -243,19 +233,102 @@ class FloorPlanState extends ChangeNotifier {
 
   Future<bool> _runLaunchStatusSync() async {
     await ensureLoaded();
-    if (AppModeController.instance.isOfflineMode) return true;
+    return _performBackgroundStatusSync();
+  }
 
-    final businessId =
-        _businessId.isNotEmpty ? _businessId : await resolveBusinessId();
-    final locationId = _locationId > 0 ? _locationId : await resolveLocationId();
-    final result = await repository.syncStatuses(
-      businessId: businessId,
-      locationId: locationId,
-    );
+  /// Refreshes floor & table statuses in the background via the existing
+  /// `GET /api/floors/statuses` API without showing a loading spinner or
+  /// interrupting the active screen. Coalesces concurrent requests and only
+  /// notifies listeners when floor or table data actually changed.
+  Future<bool> refreshStatusesInBackground({
+    bool skipIfRecentlySynced = false,
+  }) {
+    if (skipIfRecentlySynced) {
+      if (_launchStatusSyncFuture != null && _inFlightStatusSync != null) {
+        return _inFlightStatusSync!;
+      }
+      if (_lastStatusSyncAt != null &&
+          DateTime.now().difference(_lastStatusSyncAt!) <
+              const Duration(seconds: 2)) {
+        return Future<bool>.value(true);
+      }
+    }
+    return _performBackgroundStatusSync();
+  }
 
-    if (result.success) {
-      _commitSyncResult(businessId, locationId, result);
+  Future<bool> _performBackgroundStatusSync() {
+    if (_inFlightStatusSync != null) {
+      return _inFlightStatusSync!;
+    }
+    final future = _executeBackgroundStatusSync();
+    _inFlightStatusSync = future;
+    future.whenComplete(() {
+      if (identical(_inFlightStatusSync, future)) {
+        _inFlightStatusSync = null;
+      }
+    });
+    return future;
+  }
+
+  Future<bool> _executeBackgroundStatusSync() async {
+    try {
+      final businessId =
+          _businessId.isNotEmpty ? _businessId : await resolveBusinessId();
+      final locationId =
+          _locationId > 0 ? _locationId : await resolveLocationId();
+      final result = await repository.syncStatuses(
+        businessId: businessId,
+        locationId: locationId,
+      );
+
+      if (result.success) {
+        _lastStatusSyncAt = DateTime.now();
+        final changed = _hasFloorPlanChanged(result.floors, result.tables);
+        _businessId = businessId;
+        _locationId = locationId;
+        _applyFromSync(result);
+        _lastError = null;
+        _lastErrorOffline = false;
+        if (changed) {
+          notifyListeners();
+        }
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _hasFloorPlanChanged(
+    List<FloorModel> nextFloors,
+    List<TableModel> nextTables,
+  ) {
+    if (_floors.length != nextFloors.length ||
+        _tables.length != nextTables.length) {
       return true;
+    }
+    for (var i = 0; i < _floors.length; i++) {
+      final a = _floors[i];
+      final b = nextFloors[i];
+      if (a.id != b.id || a.name != b.name || a.tableCount != b.tableCount) {
+        return true;
+      }
+    }
+    for (var i = 0; i < _tables.length; i++) {
+      final a = _tables[i];
+      final b = nextTables[i];
+      if (a.id != b.id ||
+          a.floorId != b.floorId ||
+          a.floorName != b.floorName ||
+          a.tableName != b.tableName ||
+          a.status != b.status ||
+          a.pax != b.pax ||
+          a.hasActiveOrder != b.hasActiveOrder ||
+          a.activeOrderId != b.activeOrderId ||
+          a.activeOrderNumber != b.activeOrderNumber) {
+        return true;
+      }
     }
     return false;
   }
@@ -347,6 +420,8 @@ class FloorPlanState extends ChangeNotifier {
     _isRefreshing = false;
     _hasTriggeredLaunchStatusSync = false;
     _launchStatusSyncFuture = null;
+    _inFlightStatusSync = null;
+    _lastStatusSyncAt = null;
     _lastError = null;
     _lastErrorOffline = false;
     _lastSyncedAt = null;

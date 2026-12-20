@@ -3,12 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
-import '../data/offline_order_sqlite.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
 import '../utils/api_error_helper.dart';
 import '../utils/order_pricing.dart';
-import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 import 'settings_service.dart';
@@ -275,10 +273,6 @@ class PosService {
     int? locationId,
     String? businessId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return {'requestSucceeded': true, 'isOpen': true, 'offline': true};
-    }
-
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -338,9 +332,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return const CategoryFetch.failed('Offline Mode is active.');
-    }
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -396,9 +387,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return const ProductPageFetch.failed('Offline Mode is active.');
-    }
     try {
       final tid = _terminal?.id;
       final bizId = await _resolveBusinessId(businessId);
@@ -457,14 +445,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return {
-        'sync_required': false,
-        'pending_count': 0,
-        'reachable': true,
-        'offline_mode': true,
-      };
-    }
     final tid = _terminal?.id;
     if (tid == null || tid <= 0) {
       return {
@@ -527,7 +507,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) return null;
     try {
       final tid = _terminal?.id;
       final bizId = await _resolveBusinessId(businessId);
@@ -570,9 +549,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return const ModifierSyncBundle();
-    }
     final bizId = await _resolveBusinessId(businessId);
     if (bizId.isEmpty) return const ModifierSyncBundle();
 
@@ -632,9 +608,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return {'success': false, 'unsupported': true, 'offline_mode': true};
-    }
     final tid = _terminal?.id;
     if (tid == null || tid <= 0) {
       return {'success': false, 'unsupported': true};
@@ -679,7 +652,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) return false;
     final tid = _terminal?.id;
     if (tid == null || tid <= 0) return true;
 
@@ -732,7 +704,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) return [];
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -766,7 +737,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) return [];
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -804,7 +774,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) return false;
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -857,10 +826,6 @@ class PosService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return const ActiveTableOrder.unavailable();
-    }
-
     try {
       final bizId = await _resolveBusinessId(businessId);
       final locId = await _resolveLocationId(locationId);
@@ -937,10 +902,7 @@ class PosService {
     // Same order of operations as the main POS: discount comes off the
     // subtotal first, then active Tax Group (or fallback Normal Tax) applies,
     // and finally Round-Off (Round Up / Round Down) produces the payable total.
-    // Strict Mode-Based Execution: NEVER force-reload settings over HTTP when
-    // Offline Mode is selected (even when internet is available).
-    final isOfflineMode = AppModeController.instance.isOfflineMode;
-    await SettingsService.instance.ensureLoaded(forceReload: !isOfflineMode);
+    await SettingsService.instance.ensureLoaded(forceReload: true);
     final effectiveTaxPct =
         taxPercentage ?? await SettingsService.instance.getTaxPercentage();
     final effectiveTaxGroup = taxGroup ??
@@ -984,106 +946,6 @@ class PosService {
           )
           .toList(),
     );
-
-    final serializedItems = List<Map<String, dynamic>>.generate(items.length, (idx) {
-      final base = items[idx].toOrderItem();
-      if (idx < pricing.itemTaxBreakdowns.length) {
-        final tb = pricing.itemTaxBreakdowns[idx];
-        base['tax_breakdown'] = tb.toJson();
-        if (tb.productTaxEnabled) {
-          base['product_tax_enabled'] = true;
-        }
-      }
-      return base;
-    });
-
-    if (AppModeController.instance.isOfflineMode) {
-      if (orderType == typeDineIn) {
-        return {
-          'success': false,
-          'message':
-              'Primary POS Offline Mode does not support Dine-In ordering from Sub-Terminals.',
-        };
-      }
-      final resolvedBizId = await _resolveBusinessId(businessId);
-      final resolvedLocId = await _resolveLocationId(locationId);
-      final user = await AuthService.instance.getStoredUser();
-      final offlinePayload = <String, dynamic>{
-        'client_order_uuid': AppModeController.generateUuidV4(),
-        'offline_created_at': DateTime.now().toUtc().toIso8601String(),
-        if (resolvedBizId.isNotEmpty) 'business_id': resolvedBizId,
-        if (resolvedLocId != null && resolvedLocId > 0)
-          'location_id': resolvedLocId,
-        'terminal_id': _terminal?.id,
-        if (_terminal != null) 'terminal_name': _terminal!.terminalName,
-        if (_terminal != null) 'terminal_type': _terminal!.terminalType,
-        if (user != null) 'created_by_user_id': user.id,
-        if (user != null) 'created_by_username': user.username,
-        'items': serializedItems,
-        'product_based_tax_enabled': pTaxEnabled,
-        'subtotal': pricing.subtotal,
-        'discount_type': discountType,
-        'discount_value': discountValue,
-        'discount_amount': pricing.normalDiscountAmount,
-        'tax_percentage': pricing.taxPercentage,
-        'tax_amount': pricing.taxAmount,
-        'tax_group_id': pricing.taxGroupId,
-        if (pricing.taxGroupName != null && pricing.taxGroupName!.isNotEmpty)
-          'tax_group_name': pricing.taxGroupName,
-        if (pricing.taxBreakdown.isNotEmpty)
-          'tax_breakdown': pricing.taxBreakdown.map((t) => t.toJson()).toList(),
-        if (pricing.itemTaxBreakdowns.isNotEmpty)
-          'item_tax_breakdowns':
-              pricing.itemTaxBreakdowns.map((t) => t.toJson()).toList(),
-        'original_amount': pricing.originalAmount,
-        'round_off_amount': pricing.roundOffAmount,
-        'payable_amount': pricing.payableAmount,
-        'round_off_enabled': pricing.roundOffEnabled,
-        'round_off_type': pricing.roundOffType,
-        'round_off_value': pricing.roundOffValue,
-        'grand_total': pricing.payableAmount,
-        'order_status': orderStatus,
-        'offline_kitchen_status':
-            orderStatus == 'Completed' ? 'KitchenIn' : 'Pending',
-        'requires_kitchen_prep': true,
-        'order_type': orderType,
-        'customer_name': customerName,
-        'payment_method': paymentMethod,
-      };
-
-      final saved = await OfflineOrderSqlite.instance.saveOfflineQuickSaleOrder(
-        offlinePayload,
-      );
-      if (resolvedBizId.isNotEmpty) {
-        final trackedDeltas = <String, int>{};
-        for (final item in items) {
-          final selVar = item.selectedVariation;
-          final tracked =
-              selVar != null ? selVar.trackStock : item.product.trackStock;
-          if (!tracked || item.quantity <= 0 || item.product.id <= 0) continue;
-          final k = StockService.scopeKey(
-            item.product.id,
-            variationId: selVar?.id,
-          );
-          trackedDeltas[k] = (trackedDeltas[k] ?? 0) + item.quantity;
-        }
-        if (trackedDeltas.isNotEmpty) {
-          await StockStore.instance.adjustOfflineStocksDelta(
-            resolvedBizId,
-            trackedDeltas,
-            locationId: resolvedLocId,
-          );
-        }
-      }
-      return {
-        'success': true,
-        'offline': true,
-        'order_id': saved['id'],
-        'order_number': saved['order_number'],
-        'client_order_uuid': saved['client_order_uuid'],
-        'order': saved,
-      };
-    }
 
     try {
       final resolvedBizId = await _resolveBusinessId(businessId);

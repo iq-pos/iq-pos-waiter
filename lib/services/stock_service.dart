@@ -7,7 +7,6 @@ import '../constants/app_constants.dart';
 import '../data/product_repository.dart';
 import '../models/models.dart';
 import '../utils/api_error_helper.dart';
-import 'app_mode_controller.dart';
 import 'auth_service.dart';
 
 class InsufficientStockItem {
@@ -302,7 +301,6 @@ class StockStore extends ChangeNotifier {
   }
 
   Future<void> refreshFromServer({String? businessId, int? locationId}) async {
-    if (AppModeController.instance.isOfflineMode) return;
     final biz = (businessId?.trim().isNotEmpty == true)
         ? businessId!.trim()
         : (await AuthService.instance.getBusinessId() ?? '');
@@ -374,25 +372,6 @@ class StockStore extends ChangeNotifier {
     await ProductRepository.instance.upsertStocks(
       biz,
       entries,
-      locationId: locationId,
-    );
-  }
-
-  Future<void> adjustOfflineStocksDelta(
-    String businessId,
-    Map<String, int> deltaByScopeKey, {
-    int? locationId,
-  }) async {
-    if (deltaByScopeKey.isEmpty || businessId.trim().isEmpty) return;
-    for (final entry in deltaByScopeKey.entries) {
-      if (entry.value == 0) continue;
-      final cur = _qtyByKey[entry.key] ?? 0;
-      _qtyByKey[entry.key] = (cur - entry.value).clamp(0, 9999999);
-    }
-    notifyListeners();
-    await ProductRepository.instance.adjustStocksDeltaOnly(
-      businessId: businessId,
-      deltaByScopeKey: deltaByScopeKey,
       locationId: locationId,
     );
   }

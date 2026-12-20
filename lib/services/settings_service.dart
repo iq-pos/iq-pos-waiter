@@ -8,7 +8,6 @@ import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
 import '../utils/api_error_helper.dart';
-import 'app_mode_controller.dart';
 import 'auth_service.dart';
 import 'location_service.dart';
 import 'pos_service.dart';
@@ -689,13 +688,6 @@ class SettingsService {
     String? businessId,
     int? locationId,
   }) async {
-    if (AppModeController.instance.isOfflineMode) {
-      return {
-        'success': false,
-        'offline_mode': true,
-        'message': 'Settings sync is unavailable in Offline Mode.',
-      };
-    }
     double? tax;
     bool? roundOffEnabled;
     String? roundOffType;
