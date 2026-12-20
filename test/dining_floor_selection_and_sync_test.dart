@@ -148,7 +148,7 @@ void main() {
         if (request.url.path == '/api/floors/statuses') {
           statusCalls++;
           if (statusCalls == 1 && openCompleter != null) {
-            return openCompleter!.future;
+            return openCompleter.future;
           }
           return http.Response(jsonEncode(nextBody), 200);
         }
