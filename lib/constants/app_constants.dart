@@ -15,7 +15,7 @@ class AppConstants {
   /// real handset over wifi this must be the server's LAN address, e.g.
   /// `http://192.168.1.20:5000` — a phone's localhost is the phone itself.
   // static const String baseUrl = 'http://localhost:5000';
-  static const String baseUrl = 'https://unissued-facecloth-stole.ngrok-free.dev';
+  static const String baseUrl = 'https://admin.iqpos.in';
 
   static const String loginEndpoint = '/api/auth/login';
   static const String locationsEndpoint = '/api/locations';
