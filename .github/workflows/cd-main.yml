@@ -1,9 +1,6 @@
 name: CD - Production Release (Android)
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
