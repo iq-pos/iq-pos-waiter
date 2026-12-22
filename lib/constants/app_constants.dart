@@ -14,8 +14,16 @@ class AppConstants {
   /// `localhost` only works for an emulator sharing the host's loopback. On a
   /// real handset over wifi this must be the server's LAN address, e.g.
   /// `http://192.168.1.20:5000` — a phone's localhost is the phone itself.
-  // static const String baseUrl = 'http://localhost:5000';
-  static const String baseUrl = 'https://admin.iqpos.in';
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  /// Override at build time with `--dart-define=API_BASE_URL=https://your-server.example.com`.
+  static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    return 'https://admin.iqpos.in';
+  }
+
+  static const String gitHubLatestReleaseApiUrl =
+      'https://api.github.com/repos/iq-pos/iq-pos-waiter/releases/latest';
 
   static const String loginEndpoint = '/api/auth/login';
   static const String locationsEndpoint = '/api/locations';

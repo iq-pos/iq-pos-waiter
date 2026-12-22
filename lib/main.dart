@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'constants/app_constants.dart';
 import 'models/models.dart';
+import 'screens/app_update_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/terminal_selection_screen.dart';
@@ -120,13 +121,23 @@ Future<String> resolveInitialRoute({
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final initialRoute = await resolveInitialRoute();
-  runApp(MobilePosApp(initialRoute: initialRoute));
+  runApp(
+    MobilePosApp(
+      initialRoute: '/update-check',
+      onResolveNextRoute: resolveInitialRoute,
+    ),
+  );
 }
 
 class MobilePosApp extends StatelessWidget {
   final String initialRoute;
-  const MobilePosApp({super.key, required this.initialRoute});
+  final Future<String> Function()? onResolveNextRoute;
+
+  const MobilePosApp({
+    super.key,
+    required this.initialRoute,
+    this.onResolveNextRoute,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +147,9 @@ class MobilePosApp extends StatelessWidget {
       theme: _theme(),
       initialRoute: initialRoute,
       routes: {
+        '/update-check': (_) => AppUpdateScreen(
+              resolveNextRoute: onResolveNextRoute ?? resolveInitialRoute,
+            ),
         '/login': (_) => const LoginScreen(),
         '/terminal': (_) => const TerminalSelectionScreen(),
         '/home': (_) => const HomeScreen(),

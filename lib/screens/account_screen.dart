@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../models/tax_model.dart';
+import '../services/app_update_service.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import '../services/pos_service.dart';
@@ -10,6 +11,7 @@ import '../services/session.dart';
 import '../services/settings_service.dart';
 import '../state/menu_layout_preference.dart';
 import '../widgets/refresh_products_button.dart';
+import 'app_update_screen.dart';
 
 /// Who is signed in, which terminal this is, and the way out.
 ///
@@ -43,6 +45,7 @@ class _AccountScreenState extends State<AccountScreen> {
   int _syncedFloorCount = 0;
   int _syncedTableCount = 0;
   int _syncedPaymentMethodCount = 0;
+  String _appVersion = '';
 
   @override
   void initState() {
@@ -66,8 +69,12 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _load() async {
     final user = await AuthService.instance.getStoredUser();
+    final version = await AppUpdateService.instance.getInstalledVersionLabel();
     if (!mounted) return;
-    setState(() => _user = user);
+    setState(() {
+      _user = user;
+      _appVersion = version;
+    });
   }
 
   Future<void> _loadSettingsStatus() async {
@@ -241,6 +248,8 @@ class _AccountScreenState extends State<AccountScreen> {
           _buildSyncSettingsCard(),
           const SizedBox(height: 14),
           if (terminal != null) _buildTerminalCard(terminal),
+          const SizedBox(height: 14),
+          _buildAppUpdateCard(),
           const SizedBox(height: 14),
           _buildLogoutButton(),
         ],
@@ -900,6 +909,92 @@ class _AccountScreenState extends State<AccountScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildAppUpdateCard() {
+    final versionLabel = _appVersion.isNotEmpty ? 'v$_appVersion' : 'Installed';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppConstants.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppConstants.green.withValues(alpha: 0.11),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.system_update_rounded,
+              color: AppConstants.green,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'App Updates',
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppConstants.textDark,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Current version: $versionLabel',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppConstants.textMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (routeContext) => AppUpdateScreen(
+                    autoContinueWhenUpToDate: false,
+                    onNavigateNext: (_) => Navigator.of(routeContext).pop(),
+                  ),
+                ),
+              );
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppConstants.greenDark,
+              side: BorderSide(
+                color: AppConstants.green.withValues(alpha: 0.4),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              'Check',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
