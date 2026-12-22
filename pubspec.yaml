@@ -52,6 +52,8 @@ dependencies:
   path: ^1.9.1
   path_provider: ^2.1.6
   crypto: ^3.0.6
+  package_info_plus: ^9.0.1
+  dio: ^5.11.1
 
 dev_dependencies:
   flutter_test:
