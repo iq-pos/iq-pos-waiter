@@ -19,6 +19,11 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             AppUpdateChannel.METHOD_CHANNEL
         ).setMethodCallHandler(appUpdate)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ExternalLinksChannel.METHOD_CHANNEL
+        ).setMethodCallHandler(ExternalLinksChannel(applicationContext))
     }
 
     @Deprecated("Deprecated in Java")

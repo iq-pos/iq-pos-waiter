@@ -26,6 +26,7 @@ class AppConstants {
       'https://api.github.com/repos/iq-pos/iq-pos-waiter/releases/latest';
 
   static const String loginEndpoint = '/api/auth/login';
+  static const String accountModulesEndpoint = '/api/account/modules';
   static const String locationsEndpoint = '/api/locations';
   static const String terminalsEndpoint = '/api/terminals';
   static const String syncSettingsEndpoint = '/api/settings/sync';
@@ -35,6 +36,10 @@ class AppConstants {
   static const String tablesEndpoint = '/api/tables';
   static const String paymentMethodsEndpoint = '/api/payment-methods';
   static const String printersEndpoint = '/api/printers';
+  static const String deliveryPartnerLoginEndpoint =
+      '/api/delivery/partner/login';
+  static const String deliveryPartnerOrdersEndpoint =
+      '/api/delivery/partner/orders';
 
   static const Map<String, String> apiHeaders = {
     'ngrok-skip-browser-warning': 'true',
@@ -80,6 +85,7 @@ class AppConstants {
   static const String prefSyncedLanPrinterCount = 'synced_lan_printer_count';
   static const String prefQrOrderType = 'configured_qr_order_type';
   static const String prefSyncedQrOrderType = 'synced_qr_order_type';
+  static const String prefModulesCachePrefix = 'business_modules_cache_';
 
   // ── Palette (matches the tablet POS light theme) ──
   static const Color green = Color(0xFF3DB83A);

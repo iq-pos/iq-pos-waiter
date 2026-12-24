@@ -6,6 +6,7 @@ import '../data/product_repository.dart';
 import '../state/floor_plan_state.dart';
 import '../state/product_catalog.dart';
 import 'auth_service.dart';
+import 'business_module_service.dart';
 import 'pos_service.dart';
 import 'settings_service.dart';
 
@@ -47,6 +48,7 @@ Future<void> leaveTerminalSession({bool clearLocation = true}) async {
   ProductCatalog.instance.endSession();
   FloorPlanState.instance.endSession();
   SettingsService.instance.endSession();
+  BusinessModuleService.instance.endSession();
   await PosService.instance.clearTerminal(clearLocation: clearLocation);
 }
 
@@ -67,6 +69,7 @@ Future<void> signOut() async {
   ProductCatalog.instance.endSession();
   FloorPlanState.instance.endSession();
   SettingsService.instance.endSession();
+  BusinessModuleService.instance.endSession();
   await PosService.instance.clearTerminal(clearLocation: true);
   await AuthService.instance.logout();
 }

@@ -9,6 +9,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/terminal_selection_screen.dart';
 import 'services/auth_service.dart';
+import 'services/business_module_service.dart';
 import 'services/location_service.dart';
 import 'services/pos_service.dart';
 import 'services/session.dart';
@@ -111,6 +112,11 @@ Future<String> resolveInitialRoute({
   }
 
   await SettingsService.instance.ensureLoaded();
+  await BusinessModuleService.instance.initialize(
+    businessId: bizId,
+    locationId: resolvedLocationId,
+    forceRefresh: true,
+  );
   if (triggerBackgroundSync) {
     unawaited(SettingsService.instance.syncSettings());
     unawaited(FloorPlanState.instance.syncTableStatusesOnLaunch());
