@@ -30,7 +30,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _syncSettingsFeedback;
   bool _syncSettingsOk = true;
   DateTime? _lastSyncedSettingsAt;
-  double _syncedTax = 5.0;
+  double _syncedTax = 0.0;
   int _syncedTaxCount = 0;
   int _syncedTaxGroupCount = 0;
   TaxGroupModel? _syncedActiveTaxGroup;

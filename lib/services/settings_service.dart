@@ -52,7 +52,7 @@ class SettingsService {
   bool _loaded = false;
   String? _loadedBusinessId;
   int? _loadedLocationId;
-  double _cachedTaxPercentage = 5.0;
+  double _cachedTaxPercentage = 0.0;
   List<TaxItemModel> _cachedTaxes = const [];
   List<TaxGroupModel> _cachedTaxGroups = const [];
   TaxGroupModel? _cachedActiveTaxGroup;
@@ -210,7 +210,7 @@ class SettingsService {
     _loaded = false;
     _loadedBusinessId = null;
     _loadedLocationId = null;
-    _cachedTaxPercentage = 5.0;
+    _cachedTaxPercentage = 0.0;
     _cachedTaxes = const [];
     _cachedTaxGroups = const [];
     _cachedActiveTaxGroup = null;
@@ -748,10 +748,10 @@ class SettingsService {
           }
 
           if (body['tax_percentage'] != null) {
-            tax = AppConstants.parseDouble(body['tax_percentage'], 5.0);
+            tax = AppConstants.parseDouble(body['tax_percentage'], 0.0);
           } else if (settingsObj != null &&
               settingsObj['tax_percentage'] != null) {
-            tax = AppConstants.parseDouble(settingsObj['tax_percentage'], 5.0);
+            tax = AppConstants.parseDouble(settingsObj['tax_percentage'], 0.0);
           }
 
           if (body.containsKey('round_off_enabled') ||
