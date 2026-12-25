@@ -372,6 +372,25 @@ class FloorPlanState extends ChangeNotifier {
     );
   }
 
+  Future<void> onTablePaymentCompleted({required int tableId}) async {
+    await _mutateTable(
+      tableId,
+      (t) => t.copyWith(
+        status: 'Completed',
+        hasActiveOrder: false,
+        clearActiveOrder: true,
+      ),
+    );
+    if (_businessId.isEmpty) return;
+    await repository.updateTableLocally(
+      businessId: _businessId,
+      locationId: _locationId,
+      tableId: tableId,
+      status: 'Completed',
+      hasActiveOrder: false,
+    );
+  }
+
   Future<void> onTableReleased({required int tableId}) async {
     await _mutateTable(
       tableId,

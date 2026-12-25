@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_constants.dart';
 import '../models/models.dart';
+import '../services/floor_table_service.dart';
 import '../services/pos_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
@@ -122,6 +123,10 @@ class _DiningScreenState extends State<DiningScreen>
 
   Future<void> _openTable(TableModel table) async {
     if (_openingTable) return;
+    if (table.isPaymentCompleted) {
+      await _showCloseTableSheet(table);
+      return;
+    }
     setState(() => _openingTable = true);
 
     ActiveTableOrder active;
@@ -327,6 +332,145 @@ class _DiningScreenState extends State<DiningScreen>
     );
   }
 
+  Future<void> _showCloseTableSheet(TableModel table) async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFEF4444), width: 2),
+              ),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                size: 30,
+                color: Color(0xFFEF4444),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Paid',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFB91C1C),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${table.tableName} — Paid',
+              style: GoogleFonts.inter(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppConstants.textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Payment is complete. Clear the table and tap Close Table to mark it Available again.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: AppConstants.textMedium,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                key: ValueKey('waiter_close_table_btn_${table.id}'),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                icon: const Icon(
+                  Icons.cleaning_services_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+                label: Text(
+                  'Close Table',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppConstants.green,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppConstants.textMedium,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _openingTable = true);
+    try {
+      final res =
+          await FloorTableService.instance.updateTableStatus(table.id, 'Available');
+      if (!mounted) return;
+      if (res['success'] == true) {
+        await _floorPlan.onTableReleased(tableId: table.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${table.tableName} is now Available.'),
+            backgroundColor: AppConstants.greenDark,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['message']?.toString() ?? 'Failed to close table.'),
+            backgroundColor: AppConstants.orange,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _openingTable = false);
+      }
+    }
+  }
+
   Widget _buildTableCard(TableModel table) {
     final Color accent;
     final Color bg;
@@ -336,6 +480,10 @@ class _DiningScreenState extends State<DiningScreen>
       accent = AppConstants.orange;
       bg = const Color(0xFFFFFBEB);
       label = 'Occupied';
+    } else if (table.isPaymentCompleted) {
+      accent = const Color(0xFFEF4444);
+      bg = const Color(0xFFFEF2F2);
+      label = 'Paid';
     } else if (table.isReserved) {
       accent = const Color(0xFF2563EB);
       bg = const Color(0xFFEFF6FF);
