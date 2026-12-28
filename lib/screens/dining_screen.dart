@@ -7,8 +7,10 @@ import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../services/floor_table_service.dart';
 import '../services/pos_service.dart';
+import '../services/settings_service.dart';
 import '../state/floor_plan_state.dart';
 import '../utils/api_error_helper.dart';
+import '../widgets/table_pax_selection_dialog.dart';
 import 'order_composer_screen.dart';
 
 /// Dine-In floor & table grid backed by SQLite ([FloorPlanState]) and
@@ -26,6 +28,7 @@ class _DiningScreenState extends State<DiningScreen>
   final FloorPlanState _floorPlan = FloorPlanState.instance;
   int? _selectedFloorId;
   bool _openingTable = false;
+  bool _paxDialogOpen = false;
 
   @override
   void initState() {
@@ -121,12 +124,62 @@ class _DiningScreenState extends State<DiningScreen>
     return _floorPlan.tablesForFloor(effectiveFloorId);
   }
 
+  /// Resolves the table's seating capacity directly from locally stored data
+  /// (zero network calls), matching `iq-pos-app`.
+  Future<int> _resolveTablePax(TableModel table) async {
+    int resolvedPax = table.pax;
+    if (resolvedPax <= 0) {
+      final cachedTable = _floorPlan.tableById(table.id);
+      if (cachedTable != null && cachedTable.pax > 0) {
+        resolvedPax = cachedTable.pax;
+      } else {
+        try {
+          final localTables = await SettingsService.instance.getLocalTables();
+          for (final t in localTables) {
+            if (t.id == table.id && t.pax > 0) {
+              resolvedPax = t.pax;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+    return resolvedPax;
+  }
+
   Future<void> _openTable(TableModel table) async {
-    if (_openingTable) return;
+    if (_openingTable || _paxDialogOpen) return;
     if (table.isPaymentCompleted) {
       await _showCloseTableSheet(table);
       return;
     }
+
+    final floor = _floorForTable(table);
+    final floorName = floor?.name ?? table.floorName;
+    final resolvedPax = await _resolveTablePax(table);
+    if (!mounted) return;
+
+    int? selectedPax;
+    if (!table.isInKitchen) {
+      _paxDialogOpen = true;
+      try {
+        selectedPax = await showDialog<int>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => TablePaxSelectionDialog(
+            tableName: table.tableName,
+            floorName: floorName,
+            tablePax: resolvedPax,
+            initialPax: 1,
+            isEditing: false,
+          ),
+        );
+      } finally {
+        _paxDialogOpen = false;
+      }
+      if (selectedPax == null || !mounted) return;
+    }
+
     setState(() => _openingTable = true);
 
     ActiveTableOrder active;
@@ -152,8 +205,16 @@ class _DiningScreenState extends State<DiningScreen>
       return;
     }
 
-    final floor = _floorForTable(table);
-    final floorName = floor?.name ?? table.floorName;
+    final rawOrderPax = active.order?['pax'];
+    final existingPax =
+        rawOrderPax != null ? AppConstants.parseInt(rawOrderPax) : 0;
+    int currentPax = existingPax > 0 ? existingPax : (selectedPax ?? 1);
+    if (resolvedPax > 0 && currentPax > resolvedPax) {
+      currentPax = resolvedPax;
+    }
+    if (currentPax < 1) {
+      currentPax = 1;
+    }
 
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -163,6 +224,9 @@ class _DiningScreenState extends State<DiningScreen>
           submitLabel: 'Kitchen In',
           kitchenInStyling: true,
           existingOrder: active.order,
+          initialPax: currentPax,
+          tablePax: resolvedPax,
+          onPaxChanged: (nextPax) => currentPax = nextPax,
           onSubmit: (items, customerName) => PosService.instance.placeOrder(
             items: items,
             orderType: PosService.typeDineIn,
@@ -171,6 +235,7 @@ class _DiningScreenState extends State<DiningScreen>
             floorName: floorName,
             tableId: table.id,
             tableName: table.tableName,
+            pax: currentPax,
             customerName: customerName,
           ),
         ),
@@ -508,8 +573,12 @@ class _DiningScreenState extends State<DiningScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.table_restaurant_rounded, size: 26, color: accent),
-              const SizedBox(height: 8),
+              Icon(
+                Icons.table_restaurant_rounded,
+                size: table.pax > 0 ? 22 : 26,
+                color: accent,
+              ),
+              SizedBox(height: table.pax > 0 ? 4 : 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
@@ -524,7 +593,7 @@ class _DiningScreenState extends State<DiningScreen>
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 label,
                 style: GoogleFonts.inter(
@@ -533,6 +602,27 @@ class _DiningScreenState extends State<DiningScreen>
                   color: accent,
                 ),
               ),
+              if (table.pax > 0) ...[
+                const SizedBox(height: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    '${table.pax} Pax',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppConstants.textDark,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

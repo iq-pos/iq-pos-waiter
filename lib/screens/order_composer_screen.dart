@@ -14,6 +14,7 @@ import '../widgets/out_of_stock_overlay.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_sync_required_dialog.dart';
 import '../widgets/refresh_products_button.dart';
+import '../widgets/table_pax_selection_dialog.dart';
 import '../widgets/tax_breakdown_dialog.dart';
 import '../widgets/variation_selection_dialog.dart';
 
@@ -52,6 +53,16 @@ class OrderComposerScreen extends StatefulWidget {
   /// it by a state that is always the same would be noise.
   final bool kitchenInStyling;
 
+  /// Initial guest count for a Dine-In table. When non-null, an editable
+  /// `X Pax` chip is shown next to the title in the AppBar (matching `iq-pos-app`).
+  final int? initialPax;
+
+  /// Configured seating capacity for the table (`0` means unlimited).
+  final int tablePax;
+
+  /// Invoked whenever the waiter updates the guest count via the header chip.
+  final ValueChanged<int>? onPaxChanged;
+
   /// Sends the order. Returns the backend's response map so this screen can
   /// report the order number. The caller owns the order type and status.
   final Future<Map<String, dynamic>> Function(
@@ -69,6 +80,9 @@ class OrderComposerScreen extends StatefulWidget {
     this.askForCustomer = false,
     this.existingOrder,
     this.kitchenInStyling = false,
+    this.initialPax,
+    this.tablePax = 0,
+    this.onPaxChanged,
   });
 
   @override
@@ -91,6 +105,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
 
   int? _selectedCategoryId = kAllCategories;
   bool _isSubmitting = false;
+  int _currentPax = 1;
 
   /// Whether the existing order has been read into the cart yet.
   ///
@@ -130,6 +145,12 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
   @override
   void initState() {
     super.initState();
+    final rawOrderPax = widget.existingOrder?['pax'];
+    final orderPax =
+        rawOrderPax != null ? AppConstants.parseInt(rawOrderPax) : 0;
+    _currentPax = _clampPax(
+      widget.initialPax ?? (orderPax > 0 ? orderPax : 1),
+    );
     _catalog.addListener(_onCatalogChanged);
     StockStore.instance.addListener(_onCatalogChanged);
     _layoutPref.addListener(_onLayoutChanged);
@@ -1310,6 +1331,33 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     );
   }
 
+  int _clampPax(int value) {
+    var next = value > 0 ? value : 1;
+    if (widget.tablePax > 0 && next > widget.tablePax) {
+      next = widget.tablePax;
+    }
+    if (next < 1) next = 1;
+    return next;
+  }
+
+  Future<void> _editPax() async {
+    final updatedPax = await showDialog<int>(
+      context: context,
+      builder: (_) => TablePaxSelectionDialog(
+        tableName: widget.title,
+        floorName: widget.subtitle,
+        tablePax: widget.tablePax,
+        initialPax: _currentPax,
+        isEditing: true,
+      ),
+    );
+    if (updatedPax != null && mounted) {
+      final normalized = _clampPax(updatedPax);
+      setState(() => _currentPax = normalized);
+      widget.onPaxChanged?.call(normalized);
+    }
+  }
+
   // ── Build ─────────────────────────────────────────
 
   @override
@@ -1320,13 +1368,65 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.title,
-              style: GoogleFonts.inter(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w700,
-                color: AppConstants.textDark,
-              ),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppConstants.textDark,
+                    ),
+                  ),
+                ),
+                if (widget.initialPax != null) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    key: const ValueKey('order_composer_pax_chip'),
+                    onTap: _editPax,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppConstants.greenBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.people_outline,
+                            size: 13,
+                            color: AppConstants.greenDark,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$_currentPax Pax',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppConstants.greenDark,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 11,
+                            color: AppConstants.greenDark,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
             Text(
               widget.subtitle,

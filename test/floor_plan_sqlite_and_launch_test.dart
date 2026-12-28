@@ -163,7 +163,7 @@ void main() {
   );
 
   testWidgets(
-    'DiningScreen displays SQLite Grid View (Free/Reserved/Occupied), NO Pax or Floor Canvas, and submits KitchenIn only',
+    'DiningScreen displays SQLite Grid View with table Pax capacity, prompts TablePaxSelectionDialog on tap, supports header edit, and sends pax in KitchenIn order',
     (tester) async {
       // Use in-memory caches inside Flutter FakeAsync testWidgets zone so FFI
       // isolates cannot stall pumpAndSettle; SQLite FFI durability is verified above.
@@ -181,6 +181,7 @@ void main() {
             floorName: 'Main Floor',
             tableName: 'T-Free',
             status: 'Available',
+            pax: 4,
           ),
           TableModel(
             id: 2,
@@ -188,6 +189,7 @@ void main() {
             floorName: 'Main Floor',
             tableName: 'T-Res',
             status: 'Reserved',
+            pax: 0,
           ),
           TableModel(
             id: 3,
@@ -195,6 +197,7 @@ void main() {
             floorName: 'Main Floor',
             tableName: 'T-Busy',
             status: 'Reserved',
+            pax: 6,
             hasActiveOrder: true,
             activeOrderId: 90,
             activeOrderNumber: 'ORD-90',
@@ -228,6 +231,7 @@ void main() {
                   'floor_id': 1,
                   'table_name': 'T-Free',
                   'status': 'Available',
+                  'pax': 4,
                 },
               ],
             }),
@@ -263,6 +267,34 @@ void main() {
           );
         }
         if (request.url.path == '/api/orders' && request.method == 'GET') {
+          final tableId = request.url.queryParameters['table_id'];
+          if (tableId == '3') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'orders': [
+                  {
+                    'id': 90,
+                    'order_number': 'ORD-90',
+                    'table_id': 3,
+                    'table_name': 'T-Busy',
+                    'pax': 5,
+                    'order_status': 'KitchenIn',
+                    'order_type': 'DineIn',
+                    'items': [
+                      {
+                        'product_id': 50,
+                        'product_name': 'Margherita',
+                        'price': 200.0,
+                        'quantity': 1,
+                      },
+                    ],
+                  },
+                ],
+              }),
+              200,
+            );
+          }
           return http.Response(
             jsonEncode({'success': true, 'orders': []}),
             200,
@@ -286,18 +318,77 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: DiningScreen()));
       await tester.pumpAndSettle();
 
-      // Grid View renders all three states; no Visual Floor Plan canvas or Pax UI.
+      // Grid View renders all three states plus table Pax capacity badges when > 0.
       expect(find.byType(GridView), findsOneWidget);
       expect(find.text('Free'), findsOneWidget);
       expect(find.text('Reserved'), findsOneWidget);
       expect(find.text('Occupied'), findsOneWidget);
-      expect(find.textContaining('Pax'), findsNothing);
+      expect(find.text('4 Pax'), findsOneWidget);
+      expect(find.text('6 Pax'), findsOneWidget);
+      expect(find.text('0 Pax'), findsNothing);
 
-      // Tap T-Free -> opens OrderComposer immediately (no Pax dialog!).
+      // Tap Occupied table -> skips initial Pax dialog and opens with active order's pax.
+      await tester.tap(find.text('T-Busy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Pax Count'), findsNothing);
+      expect(find.text('5 Pax'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      requests.clear();
+
+      // Tap T-Free -> shows TablePaxSelectionDialog BEFORE hitting /api/orders.
       await tester.tap(find.text('T-Free'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Select Pax Count'), findsOneWidget);
+      expect(find.text('Table Capacity: 4 Pax'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(requests.where((r) => r.contains('/api/orders')), isEmpty);
+
+      // Test Cancel returns to DiningScreen without calling /api/orders.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Pax Count'), findsNothing);
+      expect(requests.where((r) => r.contains('/api/orders')), isEmpty);
+
+      // Open again, increment to 4 to verify max capacity warning, then back to 3 and Proceed.
+      await tester.tap(find.text('T-Free'));
+      await tester.pumpAndSettle();
+
+      final plusBtn = find.byIcon(Icons.add_rounded);
+      final minusBtn = find.byIcon(Icons.remove_rounded);
+      await tester.tap(plusBtn); // 2
+      await tester.tap(plusBtn); // 3
+      await tester.tap(plusBtn); // 4
+      await tester.pumpAndSettle();
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('Only 4 pax allowed for this table'), findsOneWidget);
+
+      await tester.tap(plusBtn); // clamped at 4
+      await tester.pumpAndSettle();
+      expect(find.text('4'), findsOneWidget);
+
+      await tester.tap(minusBtn); // 3
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Only 4 pax allowed for this table'), findsNothing);
+
+      await tester.tap(find.text('Proceed'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Margherita'), findsOneWidget);
+      expect(find.text('3 Pax'), findsOneWidget);
+
+      // Edit Pax from OrderComposerScreen header chip: 3 -> 2.
+      await tester.tap(find.byKey(const ValueKey('order_composer_pax_chip')));
+      await tester.pumpAndSettle();
+      expect(find.text('Update Pax Count'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.remove_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update Pax'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 Pax'), findsOneWidget);
 
       await tester.tap(find.text('Margherita'));
       await tester.pumpAndSettle();
@@ -310,6 +401,7 @@ void main() {
       expect(orderPayload!['order_type'], 'DineIn');
       expect(orderPayload!['order_status'], 'KitchenIn');
       expect(orderPayload!['table_id'], 1);
+      expect(orderPayload!['pax'], 2);
       // After placement, T-Free updates to Reserved/Occupied in SQLite state.
       expect(FloorPlanState.instance.tableById(1)?.status, 'Reserved');
     },
