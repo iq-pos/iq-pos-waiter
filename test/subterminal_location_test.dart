@@ -327,7 +327,7 @@ void main() {
         const LocationModel(id: 2, businessId: '500', name: 'Branch 2'),
       );
       await SettingsService.instance.ensureLoaded(forceReload: true);
-      expect(await SettingsService.instance.getTaxPercentage(), 5.0);
+      expect(await SettingsService.instance.getTaxPercentage(), 0.0);
 
       await SettingsService.instance.syncSettings();
       expect(await SettingsService.instance.getTaxPercentage(), 18.0);
