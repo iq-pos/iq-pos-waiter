@@ -533,7 +533,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('South Handset'), 200);
       expect(find.text('South Handset'), findsOneWidget);
       expect(find.text('South Branch (B2)'), findsOneWidget);
-      expect(find.text('Switch'), findsOneWidget);
+      expect(find.text('Switch'), findsNothing);
     });
   });
 

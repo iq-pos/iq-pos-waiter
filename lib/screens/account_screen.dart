@@ -144,45 +144,6 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Future<void> _confirmSwitchTerminal() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppConstants.surface,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Switch terminal or branch?',
-            style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700, color: AppConstants.textDark)),
-        content: Text(
-          'You can choose a different Sub terminal or switch to another '
-          'authorized Business Location.',
-          style: GoogleFonts.inter(
-              fontSize: 13.5, color: AppConstants.textMedium, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel',
-                style: GoogleFonts.inter(color: AppConstants.textMedium)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Switch',
-                style: GoogleFonts.inter(
-                    color: AppConstants.green, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    await leaveTerminalSession(clearLocation: false);
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/terminal', (_) => false);
-  }
-
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -880,30 +841,6 @@ class _AccountScreenState extends State<AccountScreen> {
                       ),
                     ],
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _confirmSwitchTerminal,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppConstants.indigo,
-                  side: BorderSide(
-                    color: AppConstants.indigo.withValues(alpha: 0.35),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: Text(
-                  'Switch',
-                  style: GoogleFonts.inter(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
                 ),
               ),
             ],
