@@ -992,6 +992,7 @@ class CartItem {
   final bool isHistoricalSnapshot;
   final String? historicalFormattedName;
   final double? explicitBasePrice;
+  String? notes;
 
   CartItem({
     required this.product,
@@ -1004,6 +1005,7 @@ class CartItem {
     this.isHistoricalSnapshot = false,
     this.historicalFormattedName,
     this.explicitBasePrice,
+    this.notes,
   }) : selectedModifiers = selectedModifiers ?? [],
        modifierEntries = modifierEntries ?? const [],
        comboSelections = comboSelections ?? const [],
@@ -1046,6 +1048,7 @@ class CartItem {
       legacyModifiers: selectedModifiers,
       modifierEntries: modifierEntries,
       comboSelections: comboSelections,
+      notes: notes,
     );
     if (isHistoricalSnapshot && historicalFormattedName != null) {
       return '$baseSig|H:$historicalFormattedName';
@@ -1098,7 +1101,12 @@ class CartItem {
   }
 
   /// Identity the kitchen tracks this line by — see [kitchenItemKey].
-  String get kitchenKey => kitchenItemKey(product.id, formattedName, unitPrice);
+  String get kitchenKey => kitchenItemKey(
+        product.id,
+        formattedName,
+        unitPrice,
+        notes: (notes != null && notes!.trim().isNotEmpty) ? notes!.trim() : null,
+      );
 
   /// Shape the orders API expects for each line (matching `pos_frontend`).
   Map<String, dynamic> toOrderItem() {
@@ -1129,6 +1137,7 @@ class CartItem {
       if (product.isCombo && comboSelections.isNotEmpty)
         'combo_selections':
             comboSelections.map((c) => c.toOrderJson()).toList(),
+      if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
     };
   }
 }

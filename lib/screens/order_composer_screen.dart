@@ -9,6 +9,7 @@ import '../state/menu_layout_preference.dart';
 import '../state/product_catalog.dart';
 import '../utils/kitchen_delta.dart';
 import '../utils/order_pricing.dart';
+import '../widgets/cart_item_note_dialog.dart';
 import '../widgets/modifier_selection_dialogs.dart';
 import '../widgets/out_of_stock_overlay.dart';
 import '../widgets/product_image.dart';
@@ -269,6 +270,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
       if (quantity <= 0) continue;
 
       final rawType = line['product_type']?.toString();
+      final itemNote = normalizeItemNote(line['notes']?.toString());
       final rawBasePrice = line['base_price'] != null
           ? AppConstants.parseDouble(line['base_price'])
           : null;
@@ -375,6 +377,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             explicitBasePrice: rawBasePrice,
             isHistoricalSnapshot: true,
             historicalFormattedName: storedName,
+            notes: itemNote,
           ),
         );
         continue;
@@ -389,6 +392,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             customPrice: price,
             comboSelections: parsedComboSelections,
             explicitBasePrice: rawBasePrice,
+            notes: itemNote,
           ),
         );
         continue;
@@ -403,6 +407,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             customPrice: price,
             modifierEntries: parsedModifierEntries,
             explicitBasePrice: rawBasePrice,
+            notes: itemNote,
           ),
         );
         continue;
@@ -414,6 +419,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         selectedVariation: restoredVar,
         quantity: quantity,
         selectedModifiers: legacyMods,
+        notes: itemNote,
       );
       if (candidate.formattedName != storedName ||
           (candidate.unitPrice - price).abs() >= 0.005) {
@@ -427,6 +433,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             explicitBasePrice: rawBasePrice,
             isHistoricalSnapshot: true,
             historicalFormattedName: storedName,
+            notes: itemNote,
           ),
         );
       } else {
@@ -1109,6 +1116,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
           explicitBasePrice: item.isHistoricalSnapshot
               ? item.explicitBasePrice
               : nextBase,
+          notes: item.notes,
         ),
       );
     }
@@ -2411,11 +2419,48 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
     );
   }
 
+  Future<void> _editCartItemNote(
+    CartItem item,
+    void Function(VoidCallback) update,
+  ) async {
+    final saved = await showItemNoteDialog(
+      context,
+      productName: item.product.name,
+      initialNote: item.notes,
+    );
+    if (saved == null || !mounted) return;
+    final clean = normalizeItemNote(saved);
+    update(() {
+      item.notes = clean;
+    });
+    setState(() {});
+  }
+
+  Future<void> _viewCartItemNote(
+    CartItem item,
+    void Function(VoidCallback) update,
+  ) async {
+    final current = normalizeItemNote(item.notes);
+    if (current == null) {
+      await _editCartItemNote(item, update);
+      return;
+    }
+    final shouldEdit = await showItemNoteViewDialog(
+      context,
+      productName: item.product.name,
+      note: current,
+    );
+    if (shouldEdit == true && mounted) {
+      await _editCartItemNote(item, update);
+    }
+  }
+
   Widget _buildCartLine(
     CartItem item,
     void Function(VoidCallback) update,
     BuildContext sheetContext,
   ) {
+    final cleanNote = normalizeItemNote(item.notes);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       child: Row(
@@ -2424,15 +2469,50 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.product.name,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppConstants.textDark,
+                InkWell(
+                  onTap: () => _editCartItemNote(item, update),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            item.product.name,
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppConstants.textDark,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (cleanNote != null) ...[
+                          const SizedBox(width: 5),
+                          InkWell(
+                            onTap: () => _viewCartItemNote(item, update),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFFCD34D),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.sticky_note_2_rounded,
+                                size: 13,
+                                color: Color(0xFFD97706),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -2444,6 +2524,15 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 ),
 
                 CartCustomizationLinesView(item: item),
+                if (cleanNote != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: ItemNoteChip(
+                      note: cleanNote,
+                      compact: true,
+                      onTap: () => _viewCartItemNote(item, update),
+                    ),
+                  ),
                 if (item.selectedVariation != null &&
                     item.selectedVariation!.displayLabel.isNotEmpty)
                   Padding(
