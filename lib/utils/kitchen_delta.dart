@@ -21,8 +21,19 @@ import '../constants/app_constants.dart';
 /// Identity of one kitchen line — see the tablet POS's `kitchenItemKey`, which
 /// this must match character for character, and `itemKeyFor` in the backend's
 /// orderController.js, which hashes the same string.
-String kitchenItemKey(int? productId, String formattedName, double price) {
-  return '${productId ?? 0}|$formattedName|${price.toStringAsFixed(2)}';
+String kitchenItemKey(
+  int? productId,
+  String formattedName,
+  double price, {
+  String? notes,
+}) {
+  final cleanName = formattedName.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final cleanNotes = (notes ?? '')
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .trim();
+  final base = '${productId ?? 0}|$cleanName|${price.toStringAsFixed(2)}';
+  return cleanNotes.isNotEmpty ? '$base|note:$cleanNotes' : base;
 }
 
 /// Quantities the kitchen has been told about, from the `kitchen_sent_items`
@@ -40,10 +51,16 @@ Map<String, int> kitchenSentFromOrder(Map<String, dynamic> order) {
         ? null
         : AppConstants.parseInt(line['product_id']);
     final name = line['product_name']?.toString() ?? 'Product';
+    final rawNotes = line['notes']?.toString().trim();
     final price = AppConstants.parseDouble(line['price']);
     final quantity = AppConstants.parseInt(line['quantity']);
 
-    final key = kitchenItemKey(productId, name, price);
+    final key = kitchenItemKey(
+      productId,
+      name,
+      price,
+      notes: (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null,
+    );
     out[key] = (out[key] ?? 0) + quantity;
   }
   return out;
