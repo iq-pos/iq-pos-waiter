@@ -177,7 +177,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.textDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           IconButton(
@@ -200,7 +200,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.textDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -265,7 +265,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                                 decoration: reachable
                                     ? null
                                     : TextDecoration.lineThrough,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -295,7 +295,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                           fontSize: 12,
                           color: AppConstants.red,
                           fontWeight: FontWeight.w600,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       )
                     : Row(
                         children: [
@@ -308,7 +308,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                                   style: GoogleFonts.inter(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                                 Text(
                                   'SKU: ${matched.sku} • ${isMatchedOos ? 'Out of Stock' : matched.trackStock ? '${matchedStock ?? 0} left' : 'Unlimited'}',
@@ -317,7 +317,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                                     color: isMatchedOos
                                         ? AppConstants.red
                                         : AppConstants.textMedium,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                               ],
                             ),
@@ -328,7 +328,7 @@ class _VariationSelectionDialogState extends State<VariationSelectionDialog> {
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.green,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),

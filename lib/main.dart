@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'constants/app_constants.dart';
+import 'constants/app_fonts.dart';
 import 'models/models.dart';
 import 'screens/app_update_screen.dart';
 import 'screens/home_screen.dart';
@@ -173,9 +174,11 @@ class MobilePosApp extends StatelessWidget {
         surface: AppConstants.surface,
         error: AppConstants.red,
       ),
-      textTheme: GoogleFonts.interTextTheme(base.textTheme).apply(
-        bodyColor: AppConstants.textDark,
-        displayColor: AppConstants.textDark,
+      textTheme: withTamilFallback(
+        GoogleFonts.interTextTheme(base.textTheme).apply(
+          bodyColor: AppConstants.textDark,
+          displayColor: AppConstants.textDark,
+        ),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppConstants.surface,

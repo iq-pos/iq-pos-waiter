@@ -136,7 +136,7 @@ class _AccountScreenState extends State<AccountScreen> {
       SnackBar(
         content: Text(
           _syncSettingsFeedback!,
-          style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5),
+          style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         backgroundColor: ok ? AppConstants.greenDark : AppConstants.red,
         duration: Duration(seconds: ok ? 2 : 4),
@@ -153,24 +153,24 @@ class _AccountScreenState extends State<AccountScreen> {
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Sign out?',
             style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700, color: AppConstants.textDark)),
+                fontWeight: FontWeight.w700, color: AppConstants.textDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         content: Text(
           'This clears your session and the selected terminal. You will pick '
           'a terminal again next time you sign in.',
           style: GoogleFonts.inter(
-              fontSize: 13.5, color: AppConstants.textMedium, height: 1.5),
+              fontSize: 13.5, color: AppConstants.textMedium, height: 1.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('Cancel',
-                style: GoogleFonts.inter(color: AppConstants.textMedium)),
+                style: GoogleFonts.inter(color: AppConstants.textMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text('Sign Out',
                 style: GoogleFonts.inter(
-                    color: AppConstants.red, fontWeight: FontWeight.w700)),
+                    color: AppConstants.red, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
           ),
         ],
       ),
@@ -192,7 +192,7 @@ class _AccountScreenState extends State<AccountScreen> {
       appBar: AppBar(
         title: Text('Account',
             style:
-                GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
+                GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         actions: const [
           RefreshProductsButton(),
         ],
@@ -245,7 +245,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ),
@@ -258,14 +258,14 @@ class _AccountScreenState extends State<AccountScreen> {
                     style: GoogleFonts.inter(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: AppConstants.textDark),
+                        color: AppConstants.textDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
                 if ((_user?.email ?? '').isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(_user!.email,
                       style: GoogleFonts.inter(
-                          fontSize: 13, color: AppConstants.textMedium),
+                          fontSize: 13, color: AppConstants.textMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                 ],
@@ -281,7 +281,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             ? 'Business ${_user!.businessId} · $locText'
                             : 'Business ${_user!.businessId}',
                         style: GoogleFonts.inter(
-                            fontSize: 11.5, color: AppConstants.textLight),
+                            fontSize: 11.5, color: AppConstants.textLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       );
@@ -330,7 +330,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.textDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -340,7 +340,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.textMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -430,7 +430,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppConstants.textDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -438,7 +438,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppConstants.textMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -513,7 +513,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     color: hasSynced
                         ? AppConstants.greenDark
                         : AppConstants.textLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -528,7 +528,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: _syncSettingsOk ? AppConstants.greenDark : AppConstants.red,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
           const SizedBox(height: 12),
@@ -553,7 +553,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppConstants.green,
@@ -603,7 +603,7 @@ class _AccountScreenState extends State<AccountScreen> {
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: AppConstants.textMedium,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           Flexible(
             child: Text(
@@ -612,7 +612,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: synced ? AppConstants.greenDark : AppConstants.textLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -665,7 +665,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.textDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -673,7 +673,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppConstants.textMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -752,7 +752,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   fontWeight: FontWeight.w700,
                   color:
                       selected ? AppConstants.greenDark : AppConstants.textDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -802,19 +802,19 @@ class _AccountScreenState extends State<AccountScreen> {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.textLight,
-                            letterSpacing: 0.3)),
+                            letterSpacing: 0.3).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     const SizedBox(height: 2),
                     Text(terminal.terminalName,
                         style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: AppConstants.textDark),
+                            color: AppConstants.textDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text('${terminal.terminalCode} · Sub terminal',
                         style: GoogleFonts.inter(
-                            fontSize: 12, color: AppConstants.textMedium)),
+                            fontSize: 12, color: AppConstants.textMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                     if (branchLabel != null && branchLabel.isNotEmpty) ...[
                       const SizedBox(height: 5),
                       Row(
@@ -832,7 +832,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppConstants.green,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -885,7 +885,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.textDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -893,7 +893,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.textMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -928,7 +928,7 @@ class _AccountScreenState extends State<AccountScreen> {
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -945,7 +945,7 @@ class _AccountScreenState extends State<AccountScreen> {
         icon: const Icon(Icons.logout_rounded, size: 19),
         label: Text('Logout',
             style:
-                GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700)),
+                GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppConstants.red,
           backgroundColor: AppConstants.redLight,

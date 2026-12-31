@@ -59,7 +59,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       appBar: AppBar(
         title: Text('Quick Sale',
             style:
-                GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
+                GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
         // Reachable from here too: the catalogue this syncs is what the
         // composer opens onto, and a waiter told about a new special should not
         // have to start an order to be able to pull it down.
@@ -91,7 +91,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                   fontWeight: FontWeight.w800,
                   color: AppConstants.textDark,
                   letterSpacing: -0.4,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 7),
               Text(
@@ -101,7 +101,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                   fontSize: 13.5,
                   color: AppConstants.textMedium,
                   height: 1.5,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 26),
               SizedBox(
@@ -112,7 +112,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                   icon: const Icon(Icons.add_rounded, size: 20),
                   label: Text('New Order',
                       style: GoogleFonts.inter(
-                          fontSize: 15.5, fontWeight: FontWeight.w700)),
+                          fontSize: 15.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppConstants.green,
                     foregroundColor: Colors.white,
@@ -144,7 +144,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: AppConstants.greenDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ],
