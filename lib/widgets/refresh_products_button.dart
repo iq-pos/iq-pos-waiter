@@ -88,7 +88,7 @@ class _RefreshProductsButtonState extends State<RefreshProductsButton>
               ? 'Products updated.'
               : catalog.lastError ??
                   'Unable to refresh products. Please try again.',
-          style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5),
+          style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         backgroundColor: ok ? AppConstants.greenDark : AppConstants.red,
         duration: Duration(seconds: ok ? 2 : 4),

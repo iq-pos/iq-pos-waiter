@@ -234,7 +234,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
           content: Text(
             cashStatus['message']?.toString() ??
                 'Unable to verify Cash Register status. Check your connection.',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           backgroundColor: AppConstants.red,
         ),
@@ -267,14 +267,14 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                 Expanded(
                   child: Text(
                     'Cash Register Closed',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
             ),
             content: Text(
               closedMsg,
-              style: GoogleFonts.inter(fontSize: 13.5, height: 1.45),
+              style: GoogleFonts.inter(fontSize: 13.5, height: 1.45).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             actions: [
               ElevatedButton(
@@ -284,7 +284,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: Text('Understood', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                child: Text('Understood', style: GoogleFonts.inter(fontWeight: FontWeight.w600).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
               ),
             ],
           ),
@@ -345,7 +345,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                       fontWeight: FontWeight.w800,
                       color: AppConstants.textDark,
                       letterSpacing: -0.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -354,7 +354,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       color: AppConstants.textMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -397,7 +397,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: AppConstants.textMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -416,7 +416,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.textDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 items: _locations.map((loc) {
                   return DropdownMenuItem<int>(
                     value: loc.id,
@@ -446,7 +446,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: AppConstants.green,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ),
                         ],
@@ -562,7 +562,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.textDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -582,7 +582,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             color: AppConstants.indigo,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -596,7 +596,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                           style: GoogleFonts.robotoMono(
                             fontSize: 11.5,
                             color: AppConstants.textLight,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'NotoSansTamil']),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -642,7 +642,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.textDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 7),
             Text(
@@ -652,7 +652,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                 fontSize: 13,
                 color: AppConstants.textMedium,
                 height: 1.5,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -685,7 +685,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
             child: Text(
               _user == null ? 'Signed in' : 'Signed in as ${_user!.username}',
               style: GoogleFonts.inter(
-                  fontSize: 13, color: AppConstants.textMedium),
+                  fontSize: 13, color: AppConstants.textMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -697,7 +697,7 @@ class _TerminalSelectionScreenState extends State<TerminalSelectionScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.green,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],

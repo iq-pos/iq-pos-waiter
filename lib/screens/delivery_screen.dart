@@ -412,7 +412,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
           SnackBar(
             content: Text(
               'Unable to open Google Maps on this device.',
-              style: GoogleFonts.inter(color: Colors.white),
+              style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             backgroundColor: AppConstants.red,
           ),
@@ -429,7 +429,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
           SnackBar(
             content: Text(
               'Unable to open phone dialer for $phone.',
-              style: GoogleFonts.inter(color: Colors.white),
+              style: GoogleFonts.inter(color: Colors.white).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             backgroundColor: AppConstants.red,
           ),
@@ -494,7 +494,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.textMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -538,7 +538,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.textDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -549,7 +549,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 13.5,
                     color: AppConstants.textMedium,
                     height: 1.45,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const SizedBox(height: 18),
                 SizedBox(
@@ -578,7 +578,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppConstants.textMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ],
@@ -647,7 +647,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                 fontSize: 17.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppConstants.textDark,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -658,7 +658,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                                 color: AppConstants.textMedium,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -691,7 +691,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFFB91C1C),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ],
@@ -701,7 +701,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.textDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 6),
                       TextField(
@@ -713,7 +713,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         style: GoogleFonts.inter(
                           color: AppConstants.textDark,
                           fontSize: 14,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         decoration: _inputDecoration(
                           hint: 'Enter registered phone',
                           icon: Icons.phone_outlined,
@@ -726,7 +726,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.textDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       const SizedBox(height: 6),
                       TextField(
@@ -738,7 +738,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         style: GoogleFonts.inter(
                           color: AppConstants.textDark,
                           fontSize: 14,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         decoration: _inputDecoration(
                           hint: 'Enter password',
                           icon: Icons.lock_outline_rounded,
@@ -784,7 +784,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
-                                  ),
+                                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 ),
                         ),
                       ),
@@ -809,7 +809,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       hintStyle: GoogleFonts.inter(
         color: AppConstants.textLight,
         fontSize: 13.5,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       prefixIcon: Icon(icon, size: 19, color: AppConstants.greenDark),
       suffixIcon: suffix,
       filled: true,
@@ -873,7 +873,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.textDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     Text(
                       '$locLabel • Biz #$_businessId',
@@ -882,7 +882,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: AppConstants.textMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -949,7 +949,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFFB91C1C),
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ),
           ],
@@ -963,7 +963,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.textDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               InkWell(
@@ -994,7 +994,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.textMedium,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ],
                 ),
@@ -1040,7 +1040,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.textDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1049,7 +1049,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       color: AppConstants.textMedium,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1093,7 +1093,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppConstants.textDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                   Container(
@@ -1110,7 +1110,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: badge.fg,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -1124,7 +1124,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.textDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 3),
               Text(
@@ -1133,7 +1133,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   fontSize: 12.5,
                   color: AppConstants.textMedium,
                   height: 1.35,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 10),
               Row(
@@ -1145,7 +1145,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.greenDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   if (hasGps)
                     Container(
@@ -1173,7 +1173,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF1D4ED8),
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -1217,7 +1217,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFFB91C1C),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -1262,7 +1262,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: AppConstants.textDark,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -1270,7 +1270,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: AppConstants.textMedium,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ],
                     ),
@@ -1289,7 +1289,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: badge.fg,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -1303,7 +1303,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   color: AppConstants.textDark,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               if (customerPhone.isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -1324,7 +1324,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.greenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1350,7 +1350,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         fontSize: 13.5,
                         color: AppConstants.textDark,
                         height: 1.4,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
                 ],
@@ -1369,7 +1369,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1D4ED8),
@@ -1390,7 +1390,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   fontWeight: FontWeight.w800,
                   color: AppConstants.textMedium,
                   letterSpacing: 0.4,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               const SizedBox(height: 8),
               for (final it in items)
@@ -1406,7 +1406,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                             fontSize: 13.5,
                             color: AppConstants.textDark,
                             fontWeight: FontWeight.w500,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                       Text(
@@ -1415,7 +1415,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.textDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -1430,7 +1430,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.textDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   Text(
                     AppConstants.money(total),
@@ -1438,7 +1438,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: AppConstants.greenDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ],
               ),
@@ -1467,7 +1467,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.green,

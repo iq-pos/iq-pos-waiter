@@ -169,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: states.contains(WidgetState.selected)
                       ? AppConstants.greenDark
                       : AppConstants.textMedium,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
               destinations: [
                 for (final t in tabs) _destinationForTab(t),

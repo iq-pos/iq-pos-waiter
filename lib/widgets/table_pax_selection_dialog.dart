@@ -124,7 +124,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.textDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -136,7 +136,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                               fontSize: 12.5,
                               color: AppConstants.textMedium,
                               fontWeight: FontWeight.w500,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ],
                       ),
@@ -188,7 +188,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: const Color(0xFF334155),
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                           ],
                         ),
@@ -200,7 +200,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.textDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                     const SizedBox(height: 16),
 
@@ -279,7 +279,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                                       ? const Color(0xFFB45309)
                                       : AppConstants.greenDark,
                                   height: 1.1,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                               Text(
                                 _currentPax == 1 ? 'Guest' : 'Guests',
@@ -289,7 +289,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                                   color: isAtMax
                                       ? const Color(0xFFB45309)
                                       : AppConstants.greenDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               ),
                             ],
                           ),
@@ -372,7 +372,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFFB45309),
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -407,7 +407,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                           style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                          ),
+                          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                         ),
                       ),
                     ),
@@ -433,7 +433,7 @@ class _TablePaxSelectionDialogState extends State<TablePaxSelectionDialog> {
                               style: GoogleFonts.inter(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             ),
                             const SizedBox(width: 6),
                             const Icon(Icons.arrow_forward_rounded, size: 16),

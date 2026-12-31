@@ -831,14 +831,14 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.textDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         'Adjust the extras below',
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
                           color: AppConstants.textMedium,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -858,7 +858,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                       fontWeight: FontWeight.w700,
                       color: AppConstants.textMedium,
                       letterSpacing: 0.4,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                   const SizedBox(height: 10),
                   ConstrainedBox(
@@ -889,7 +889,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: AppConstants.textDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                       Text(
                         AppConstants.money(total),
@@ -897,7 +897,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppConstants.violet,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -910,7 +910,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.inter(color: AppConstants.textMedium),
+                  style: GoogleFonts.inter(color: AppConstants.textMedium).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ),
               ElevatedButton.icon(
@@ -941,7 +941,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                     color: Colors.white,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.violet,
@@ -984,7 +984,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                     color: chosen
                         ? AppConstants.textDark
                         : AppConstants.textLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 Text(
                   '+${AppConstants.money(mod.price)} each',
@@ -994,7 +994,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                     color: chosen
                         ? AppConstants.violet
                         : AppConstants.textLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -1012,7 +1012,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.textDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           _qtyButton(Icons.add_rounded, () => onChanged(quantity + 1)),
@@ -1239,14 +1239,14 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
               const SizedBox(width: 10),
               Text(
                 'Cash Register Closed',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
               ),
             ],
           ),
           content: Text(
             result['message']?.toString() ??
                 'Cash Register is not opened for today. Please open the Cash Register from the Primary Terminal before proceeding with cash sales.',
-            style: GoogleFonts.inter(fontSize: 13.5),
+            style: GoogleFonts.inter(fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
           actions: [
             ElevatedButton(
@@ -1297,7 +1297,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             const SizedBox(width: 10),
             Text(
               'Insufficient Stock',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1306,7 +1306,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(message, style: GoogleFonts.inter(fontSize: 13.5)),
+              Text(message, style: GoogleFonts.inter(fontSize: 13.5).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
               if (items.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 for (final it in items)
@@ -1318,7 +1318,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.red,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
                   ),
               ],
@@ -1387,7 +1387,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                       fontSize: 16.5,
                       fontWeight: FontWeight.w700,
                       color: AppConstants.textDark,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
                 if (widget.initialPax != null) ...[
@@ -1421,7 +1421,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppConstants.greenDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(width: 3),
                           const Icon(
@@ -1441,7 +1441,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 color: AppConstants.textLight,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1484,7 +1484,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 hintStyle: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppConstants.textLight,
-                ),
+                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 prefixIcon: const Icon(
                   Icons.search_rounded,
                   size: 20,
@@ -1620,7 +1620,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
         color: selected ? Colors.white : AppConstants.textMedium,
-      ),
+      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       backgroundColor: AppConstants.surface,
       selectedColor: AppConstants.green,
       side: BorderSide(
@@ -1658,7 +1658,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: AppConstants.textDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
             const SizedBox(height: 5),
             Text(
@@ -1673,7 +1673,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppConstants.textMedium,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ],
         ),
@@ -1759,7 +1759,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: AppConstants.textDark,
-                                ),
+                                ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1793,7 +1793,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
                                       color: AppConstants.green,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                   if (isModifier) _buildCustomizeLabel(),
                                 ],
@@ -1820,7 +1820,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                                       color: quantity > 0
                                           ? AppConstants.textDark
                                           : AppConstants.textLight,
-                                    ),
+                                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                                   ),
                                 ),
                                 _qtyButton(
@@ -1919,7 +1919,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                               fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                         ),
                       ),
@@ -1937,7 +1937,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AppConstants.textDark,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1957,7 +1957,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.green,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2013,7 +2013,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
           fontWeight: FontWeight.w800,
           color: Colors.white,
           letterSpacing: 0.2,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       ),
     );
   }
@@ -2037,7 +2037,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
               fontSize: 8.5,
               fontWeight: FontWeight.w800,
               color: AppConstants.violet,
-            ),
+            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
           ),
         ],
       ),
@@ -2075,7 +2075,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2087,7 +2087,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 fontSize: 9,
                 fontWeight: FontWeight.w600,
                 color: Colors.white.withValues(alpha: 0.85),
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
         ],
       ),
@@ -2146,7 +2146,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.textMedium,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                           ),
                           const SizedBox(width: 4),
                           const Icon(
@@ -2169,7 +2169,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                                         _pricing.hasProductWiseTax)
                                     ? AppConstants.greenDark
                                     : AppConstants.textLight,
-                              ),
+                              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -2183,7 +2183,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           fontWeight: FontWeight.w800,
                           color: AppConstants.textDark,
                           letterSpacing: -0.4,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ],
                   ),
@@ -2231,7 +2231,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                      ),
+                      ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                     ),
             ),
           ],
@@ -2294,7 +2294,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppConstants.textDark,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
                 const Spacer(),
                 Text(
@@ -2302,7 +2302,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     color: AppConstants.textMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
               ],
             ),
@@ -2336,7 +2336,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                   labelStyle: GoogleFonts.inter(
                     fontSize: 13,
                     color: AppConstants.textMedium,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -2408,7 +2408,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                   ),
                 ),
               ),
@@ -2483,7 +2483,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppConstants.textDark,
-                            ),
+                            ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2520,7 +2520,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppConstants.textLight,
-                  ),
+                  ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                 ),
 
                 CartCustomizationLinesView(item: item),
@@ -2553,7 +2553,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF6B21A8),
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
@@ -2576,7 +2576,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: AppConstants.greenDark,
-                        ),
+                        ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
                       ),
                     ),
                   ),
@@ -2601,7 +2601,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.textDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
           _qtyButton(Icons.add_rounded, () {
@@ -2659,7 +2659,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: AppConstants.textDark,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
@@ -2706,7 +2706,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             fontSize: 13,
             fontWeight: FontWeight.w500,
             color: AppConstants.textMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         Text(
           formatted,
@@ -2714,7 +2714,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: amountColor,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -2730,7 +2730,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             fontSize: emphasise ? 15 : 13,
             fontWeight: emphasise ? FontWeight.w800 : FontWeight.w500,
             color: emphasise ? AppConstants.textDark : AppConstants.textMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         Text(
           AppConstants.money(value),
@@ -2738,7 +2738,7 @@ class _OrderComposerScreenState extends State<OrderComposerScreen> {
             fontSize: emphasise ? 17 : 13,
             fontWeight: emphasise ? FontWeight.w800 : FontWeight.w600,
             color: emphasise ? AppConstants.green : AppConstants.textDark,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );

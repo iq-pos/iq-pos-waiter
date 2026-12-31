@@ -101,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
             fontWeight: FontWeight.w800,
             color: AppConstants.textDark,
             letterSpacing: -0.5,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
         const SizedBox(height: 5),
         Text(
@@ -109,7 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
           style: GoogleFonts.inter(
             fontSize: 14,
             color: AppConstants.textMedium,
-          ),
+          ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
         ),
       ],
     );
@@ -143,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppConstants.textDark)),
+                    color: AppConstants.textDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             const SizedBox(height: 7),
             TextFormField(
               controller: _identifierCtrl,
@@ -160,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppConstants.textDark)),
+                    color: AppConstants.textDark).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
             const SizedBox(height: 7),
             TextFormField(
               controller: _passwordCtrl,
@@ -207,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       )
                     : Text('Sign In',
                         style: GoogleFonts.inter(
-                            fontSize: 15.5, fontWeight: FontWeight.w700)),
+                            fontSize: 15.5, fontWeight: FontWeight.w700).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil'])),
               ),
             ),
           ],
@@ -223,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.inter(fontSize: 14, color: AppConstants.textLight),
+      hintStyle: GoogleFonts.inter(fontSize: 14, color: AppConstants.textLight).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
       prefixIcon: Icon(icon, size: 19, color: AppConstants.textLight),
       suffixIcon: suffix,
       filled: true,
@@ -269,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: AppConstants.red,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-              ),
+              ).copyWith(fontFamilyFallback: const ['Inter', 'NotoSansTamil']),
             ),
           ),
         ],
